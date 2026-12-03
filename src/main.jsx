@@ -11,6 +11,8 @@ const FiltersPage = lazy(() => import("./pages/FiltersPage"));
 const GalleryPage = lazy(() => import("./pages/GalleryPage"));
 const ProjectPage = lazy(() => import("./pages/ProjectPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
+const PlaygroundPage = lazy(() => import("./pages/PlaygroundPage"));
+const PlaygroundExperimentPage = lazy(() => import("./pages/PlaygroundExperimentPage"));
 
 function lazyPage(Page) {
   return (
@@ -55,6 +57,14 @@ const router = createBrowserRouter(
         {
           path: "/about",
           element: lazyPage(AboutPage)
+        },
+        {
+          path: "/playground",
+          element: lazyPage(PlaygroundPage)
+        },
+        {
+          path: "/playground/:slug",
+          element: lazyPage(PlaygroundExperimentPage)
         },
         {
           path: "*",
