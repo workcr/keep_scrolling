@@ -18,6 +18,10 @@ them when the visitor leaves.
    libraries into a `vendor/` folder; use the site font with
    `url("../../assets/fonts/OctagridCR-Regular.woff")`.
 2. Add a square poster (`poster.webp`, plus `poster.jpg` for share previews).
+   Optionally a looping `poster.mp4` (`posterVideo`): it autoplays muted over
+   the still, so keep it about 720px and under 4 MB (a test checks). Make the
+   loop seamless (for example a boomerang that skips the repeated end frames)
+   and use its first frame as the still, so the swap does not jump.
 3. Add an entry at the top of `EXPERIMENTS` in `src/playground.js`.
 4. `npm test` checks the files exist and nothing loads from another host.
    The build writes its SEO page, sitemap and llms.txt entries.

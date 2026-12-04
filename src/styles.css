@@ -659,6 +659,7 @@ main:has(.home-scroll-container) {
 }
 
 .playground-poster {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 1;
@@ -670,11 +671,19 @@ main:has(.home-scroll-container) {
   width: min(23vw, 60dvh);
 }
 
-.playground-poster img {
+.playground-poster img,
+.playground-poster video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* The looping video sits exactly over the still. */
+.playground-poster video {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 /* Playground experiment: the tool fills the window below the header and

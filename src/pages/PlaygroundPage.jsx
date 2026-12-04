@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import MediaRail from "../components/MediaRail";
 import Seo from "../components/Seo";
@@ -11,7 +12,50 @@ const base = import.meta.env.BASE_URL;
 // Same layout as a project page: a rail of posters (stacked below the text
 // on phones), then the label and description. Hovering a poster shows the
 // experiment's name in the header, as on the home page and Gallery.
-function Poster({ experiment, index }) {
+function usePrefersReducedMotion() {
+  const query = "(prefers-reduced-motion: reduce)";
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia ? window.matchMedia(query).matches : false
+  );
+  useEffect(() => {
+    if (!window.matchMedia) return undefined;
+    const mediaQuery = window.matchMedia(query);
+    const update = (event) => setReduced(event.matches);
+    mediaQuery.addEventListener("change", update);
+    return () => mediaQuery.removeEventListener("change", update);
+  }, []);
+  return reduced;
+}
+
+// A looping video over the still. The still shows while the video loads, if
+// it cannot play, and for visitors who ask for reduced motion.
+function PosterVideo({ src, poster }) {
+  const videoRef = useRef(null);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    // Autoplay needs muted set as a property before playback starts.
+    video.muted = true;
+    video.play?.()?.catch?.(() => {});
+  }, [src]);
+  return (
+    <video
+      ref={videoRef}
+      src={src}
+      poster={poster}
+      autoPlay
+      muted
+      loop
+      playsInline
+      preload="auto"
+      aria-hidden="true"
+      tabIndex={-1}
+    />
+  );
+}
+
+function Poster({ experiment, index, reducedMotion }) {
+  const still = `${base}${experiment.poster}`;
   return (
     <Link
       to={`/playground/${experiment.slug}`}
@@ -19,22 +63,20 @@ function Poster({ experiment, index }) {
       data-project-name={experiment.title}
       aria-label={experiment.title}
     >
-      <img
-        src={`${base}${experiment.poster}`}
-        alt={experiment.posterAlt}
-        width="1080"
-        height="1080"
-        loading={index > 2 ? "lazy" : "eager"}
-      />
+      <img src={still} alt={experiment.posterAlt} width="1080" height="1080" loading={index > 2 ? "lazy" : "eager"} />
+      {experiment.posterVideo && !reducedMotion ? (
+        <PosterVideo src={`${base}${experiment.posterVideo}`} poster={still} />
+      ) : null}
     </Link>
   );
 }
 
 export default function PlaygroundPage() {
   const isDesktop = useDesktopLayout();
+  const reducedMotion = usePrefersReducedMotion();
   useHoverProjectTracking(isDesktop);
   const posters = EXPERIMENTS.map((experiment, index) => (
-    <Poster key={experiment.slug} experiment={experiment} index={index} />
+    <Poster key={experiment.slug} experiment={experiment} index={index} reducedMotion={reducedMotion} />
   ));
 
   return (

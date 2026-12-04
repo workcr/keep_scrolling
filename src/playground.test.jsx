@@ -17,6 +17,12 @@ describe("playground registry", () => {
       expect(experiment.slug).toMatch(/^[a-z0-9-]+$/);
       expect(fs.existsSync(path.join(publicDir, experiment.src))).toBe(true);
       expect(fs.existsSync(path.join(publicDir, experiment.poster))).toBe(true);
+      if (experiment.posterVideo) {
+        const video = path.join(publicDir, experiment.posterVideo);
+        expect(fs.existsSync(video)).toBe(true);
+        // It autoplays on /playground: keep it light.
+        expect(fs.statSync(video).size).toBeLessThan(4 * 1024 * 1024);
+      }
     }
   });
 
