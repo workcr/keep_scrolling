@@ -18,7 +18,7 @@ export const EXPERIMENTS = [
     poster: "experiments/liquid-glass/poster.webp",
     // Share previews (LinkedIn and others handle JPG best).
     shareImage: "experiments/liquid-glass/poster.jpg",
-    posterAlt: "Clear glass blobs refracting white Octagrid type on black"
+    posterAlt: "Merged glass blobs refracting the white Octagrid words Affirmation, Detectably, Mysterious, Affiliations, Goldfishes on black"
   }
 ];
 
