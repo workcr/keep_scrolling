@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { act } from "react";
@@ -56,5 +56,25 @@ describe("NavBar", () => {
     );
     expect(gallery.container.querySelector(".nav-hover-project").textContent).toBe("DTMS Branding");
     act(() => setHoverProject(null));
+  });
+
+  it("puts Playground after Gallery and Filters, with no current-page marker like the other links", () => {
+    const pg = render(
+      <MemoryRouter initialEntries={["/playground/liquid-glass"]}>
+        <NavBar />
+      </MemoryRouter>
+    );
+    const names = [...pg.container.querySelectorAll("nav a")].map((a) => a.textContent);
+    expect(names).toEqual(["R–––M", "Gallery", "Filters", "Playground", "About"]);
+    expect(within(pg.container).getByRole("link", { name: "Playground" })).not.toHaveAttribute("aria-current");
+    pg.unmount();
+
+    const project = render(
+      <MemoryRouter initialEntries={["/project/surf-overdose"]}>
+        <NavBar />
+      </MemoryRouter>
+    );
+    expect(within(project.container).getByRole("link", { name: "Playground" })).not.toHaveAttribute("aria-current");
+    project.unmount();
   });
 });
