@@ -658,9 +658,10 @@ function useGeneratedBackground() {
 // can remember that block for the site (Chrome "Automatic downloads",
 // Safari "Allow downloads"), after which even clicked links do nothing.
 // So the button saves through the browser's Save dialog where there is one
-// (Chrome, Edge, Comet), which needs no download permission; elsewhere it is
-// a plain download link, and "Open in new tab" shows the file to save from
-// there. URLs are kept until the next export replaces them.
+// (Chrome, Edge, Comet), which needs no download permission. Elsewhere
+// (Safari) it downloads from the page around the tool, and "Open in new
+// tab" shows the file to save from there. URLs are kept until the next
+// export replaces them.
 let downloadURL = null;
 let pendingDownload = null;
 
@@ -696,8 +697,32 @@ function offerDownload(fileBlob, fileName, label, details) {
   }
 }
 
-async function saveWithPicker(event) {
-  if (!pendingDownload || typeof window.showSaveFilePicker !== 'function') return; // plain link download
+// Safari ignores download links clicked inside an iframe, and this tool
+// runs in one on the site. The page around it is the same origin, so the
+// same click starts the download there.
+function downloadFromTopPage(event) {
+  if (window.top === window) return; // standalone: the link itself works
+  let topDocument;
+  try {
+    topDocument = window.top.document;
+  } catch (error) {
+    return; // embedded elsewhere: leave it to the link
+  }
+  event.preventDefault();
+  const topLink = topDocument.createElement('a');
+  topLink.href = downloadURL;
+  topLink.download = pendingDownload.name;
+  topDocument.body.appendChild(topLink);
+  topLink.click();
+  topLink.remove();
+}
+
+async function saveDownload(event) {
+  if (!pendingDownload) return;
+  if (typeof window.showSaveFilePicker !== 'function') {
+    downloadFromTopPage(event);
+    return;
+  }
   event.preventDefault();
   const { blob, name, label } = pendingDownload;
   const extension = name.slice(name.lastIndexOf('.'));
@@ -1243,7 +1268,7 @@ function createControls() {
   exportButtons[1].attribute('aria-label', 'Record MP4');
   exportButtons[2].attribute('aria-label', 'Record GIF');
   downloadLink = createA('#', '').parent(exportSection).addClass('ks-download');
-  downloadLink.elt.addEventListener('click', saveWithPicker);
+  downloadLink.elt.addEventListener('click', saveDownload);
   downloadLink.hide();
   openLink = createA('#', 'Open in new tab', '_blank').parent(exportSection).addClass('ks-open-link');
   openLink.attribute('rel', 'noopener');
