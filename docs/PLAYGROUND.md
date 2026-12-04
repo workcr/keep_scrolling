@@ -1,5 +1,8 @@
 # Playground
 
+`/playground` uses the project-page layout: each experiment's square poster
+sits in the media rail (`src/components/MediaRail.jsx`, shared with project
+pages), newest first, and hovering one shows its title in the header.
 Interactive experiments live at `/playground/<slug>`. Each one is a static
 page in `public/experiments/<slug>/`, shown in a full-height frame under the
 site header (`src/pages/PlaygroundExperimentPage.jsx`). The frame keeps an

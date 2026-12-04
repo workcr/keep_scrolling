@@ -37,7 +37,7 @@ describe("playground registry", () => {
 });
 
 describe("playground pages", () => {
-  it("lists every experiment with a link to its page", () => {
+  it("lists every experiment as a poster linking to its page", () => {
     render(
       <MemoryRouter>
         <PlaygroundPage />
@@ -45,10 +45,10 @@ describe("playground pages", () => {
     );
     expect(screen.getByRole("heading", { name: "Playground" })).toBeInTheDocument();
     for (const experiment of EXPERIMENTS) {
-      expect(screen.getByRole("link", { name: new RegExp(experiment.title) })).toHaveAttribute(
-        "href",
-        `/playground/${experiment.slug}`
-      );
+      const link = screen.getByRole("link", { name: experiment.title });
+      expect(link).toHaveAttribute("href", `/playground/${experiment.slug}`);
+      // The header shows this name while the poster is hovered.
+      expect(link).toHaveAttribute("data-project-name", experiment.title);
     }
   });
 
