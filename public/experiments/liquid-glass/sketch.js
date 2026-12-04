@@ -226,7 +226,7 @@ let sizeSlider, coverageSlider, depthSlider, mergeSlider, iorSlider, dispersionS
 let canvasRenderer, canvasPresetSelect, customWidthInput, customHeightInput, canvasSizeLabel;
 let durationSelect, customDurationInput, frameRateSelect, exportStatus;
 let exportInProgress = false;
-let uploadName, uploadRemoveButton, backgroundFileInput, downloadLink, exportButtons = [];
+let uploadName, uploadRemoveButton, backgroundFileInput, downloadLink, openLink, exportButtons = [];
 
 class BallState {
   constructor(index) {
@@ -653,17 +653,23 @@ function useGeneratedBackground() {
   if (backgroundFileInput) backgroundFileInput.elt.value = '';
 }
 
-// Finished exports are offered as a Download link the visitor clicks.
-// Browsers block or drop downloads a page starts on its own after a long
-// task (Chrome's "automatic downloads", Safari), so only a file ready while
-// the click that asked for it is still active (PNG) starts by itself. The
-// link's URL is kept until the next export replaces it.
+// Finished exports are offered as a Download button the visitor clicks.
+// Browsers block downloads a page starts on its own after a long task, and
+// can remember that block for the site (Chrome "Automatic downloads",
+// Safari "Allow downloads"), after which even clicked links do nothing.
+// So the button saves through the browser's Save dialog where there is one
+// (Chrome, Edge, Comet), which needs no download permission; elsewhere it is
+// a plain download link, and "Open in new tab" shows the file to save from
+// there. URLs are kept until the next export replaces them.
 let downloadURL = null;
+let pendingDownload = null;
 
 function clearDownload() {
   if (downloadURL) URL.revokeObjectURL(downloadURL);
   downloadURL = null;
+  pendingDownload = null;
   if (downloadLink) downloadLink.hide();
+  if (openLink) openLink.hide();
 }
 
 function formatBytes(bytes) {
@@ -673,17 +679,39 @@ function formatBytes(bytes) {
 function offerDownload(fileBlob, fileName, label, details) {
   clearDownload();
   downloadURL = URL.createObjectURL(fileBlob);
+  pendingDownload = { blob: fileBlob, name: fileName, label };
   downloadLink.attribute('href', downloadURL);
   downloadLink.attribute('download', fileName);
   downloadLink.html('Download ' + label + ' (' + formatBytes(fileBlob.size) + ')');
   downloadLink.style('display', 'flex');
+  openLink.attribute('href', downloadURL);
+  openLink.style('display', 'block');
   const clickIsActive = navigator.userActivation ? navigator.userActivation.isActive : false;
   if (clickIsActive) {
     downloadLink.elt.click();
-    setStatus(label + ' downloading: ' + details + '. If it did not start, use the button above.');
-  } else {
     setStatus(label + ' ready: ' + details + '.');
+  } else {
+    setStatus(label + ' ready: ' + details + '. Click Download to save it.');
     downloadLink.elt.focus({ preventScroll: true });
+  }
+}
+
+async function saveWithPicker(event) {
+  if (!pendingDownload || typeof window.showSaveFilePicker !== 'function') return; // plain link download
+  event.preventDefault();
+  const { blob, name, label } = pendingDownload;
+  const extension = name.slice(name.lastIndexOf('.'));
+  const options = { suggestedName: name };
+  if (blob.type) options.types = [{ description: label, accept: { [blob.type]: [extension] } }];
+  try {
+    const handle = await window.showSaveFilePicker(options);
+    const writable = await handle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    setStatus(label + ' saved as ' + handle.name + '.');
+  } catch (error) {
+    if (error.name === 'AbortError') return; // the visitor closed the dialog
+    setStatus(label + ' could not be saved (' + error.message + '). Use Open in new tab and save it from there.');
   }
 }
 
@@ -1215,7 +1243,11 @@ function createControls() {
   exportButtons[1].attribute('aria-label', 'Record MP4');
   exportButtons[2].attribute('aria-label', 'Record GIF');
   downloadLink = createA('#', '').parent(exportSection).addClass('ks-download');
+  downloadLink.elt.addEventListener('click', saveWithPicker);
   downloadLink.hide();
+  openLink = createA('#', 'Open in new tab', '_blank').parent(exportSection).addClass('ks-open-link');
+  openLink.attribute('rel', 'noopener');
+  openLink.hide();
   exportStatus = createDiv('Ready to export. GIFs are 12 fps, up to 800 px.').parent(exportSection).addClass('ks-status');
   exportStatus.attribute('role', 'status');
   exportStatus.attribute('aria-live', 'polite');
