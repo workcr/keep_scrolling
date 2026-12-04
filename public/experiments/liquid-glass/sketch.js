@@ -226,7 +226,7 @@ let sizeSlider, coverageSlider, depthSlider, mergeSlider, iorSlider, dispersionS
 let canvasRenderer, canvasPresetSelect, customWidthInput, customHeightInput, canvasSizeLabel;
 let durationSelect, customDurationInput, frameRateSelect, exportStatus;
 let exportInProgress = false;
-let uploadName, uploadRemoveButton, backgroundFileInput, exportButtons = [];
+let uploadName, uploadRemoveButton, backgroundFileInput, downloadLink, exportButtons = [];
 
 class BallState {
   constructor(index) {
@@ -391,7 +391,7 @@ function draw() {
   glassShader.setUniform('uFrost', Number(frostSlider.value()));
   glassShader.setUniform('uDepth', Number(depthSlider.value()));
   rect(-width / 2, -height / 2, width, height);
-  saveRequestedStill();
+  runAfterRenderCallbacks();
 }
 
 function textureDimensions(backgroundSource) {
@@ -429,7 +429,7 @@ function prepareFrostTexture(source) {
   const sigma = Math.max(0.1, amount * amount * Math.min(w, h) * 0.075);
   const ctx = frostLayer.drawingContext;
   ctx.clearRect(0, 0, w, h);
-  if ('filter' in ctx) {
+  if (canvasBlurSupported()) {
     ctx.save();
     ctx.filter = 'blur(' + sigma + 'px)';
     // Sum the disjoint tiles' blurred coverage without source-over seams.
@@ -447,11 +447,77 @@ function prepareFrostTexture(source) {
     }));
     ctx.restore();
   } else {
-    frostLayer.image(frostInputLayer, 0, 0);
-    frostLayer.filter(BLUR, sigma);
+    // Without canvas filters (Safari), p5's filter(BLUR) costs seconds per
+    // slider step; a three-pass box blur approximates the same Gaussian.
+    const image = input.getImageData(0, 0, w, h);
+    boxBlurImage(image.data, w, h, sigma);
+    ctx.putImageData(image, 0, 0);
   }
   frostCache = { source, key };
   return frostLayer;
+}
+
+// Some browsers expose ctx.filter but ignore it: blur one white pixel and
+// check that it spread.
+let canvasBlurResult = null;
+function canvasBlurSupported() {
+  if (canvasBlurResult !== null) return canvasBlurResult;
+  canvasBlurResult = false;
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = probe.height = 9;
+    const probeContext = probe.getContext('2d', { willReadFrequently: true });
+    if (!('filter' in probeContext)) return false;
+    const dot = document.createElement('canvas');
+    dot.width = dot.height = 9;
+    const dotContext = dot.getContext('2d');
+    dotContext.fillStyle = '#fff';
+    dotContext.fillRect(4, 4, 1, 1);
+    probeContext.filter = 'blur(2px)';
+    probeContext.drawImage(dot, 0, 0);
+    canvasBlurResult = probeContext.getImageData(2, 4, 1, 1).data[3] > 0;
+  } catch (error) {
+    canvasBlurResult = false;
+  }
+  return canvasBlurResult;
+}
+
+// Gaussian approximated by three box blurs (Kovesi), edges clamped.
+function boxBlurImage(pixels, w, h, sigma) {
+  const passes = 3;
+  const ideal = Math.sqrt(12 * sigma * sigma / passes + 1);
+  let lower = Math.floor(ideal);
+  if (lower % 2 === 0) lower--;
+  const upper = lower + 2;
+  const lowerCount = Math.round((12 * sigma * sigma - passes * lower * lower - 4 * passes * lower - 3 * passes) / (-4 * lower - 4));
+  const scratch = new Uint8ClampedArray(pixels.length);
+  for (let pass = 0; pass < passes; pass++) {
+    const radius = ((pass < lowerCount ? lower : upper) - 1) / 2;
+    if (radius < 1) continue;
+    boxBlurLine(pixels, scratch, w, h, radius, 4, w * 4);
+    boxBlurLine(scratch, pixels, h, w, radius, w * 4, 4);
+  }
+}
+
+// Running-sum box blur along one axis: `count` samples per line, `step`
+// bytes between samples, `lineStep` bytes between lines.
+function boxBlurLine(source, target, count, lines, radius, step, lineStep) {
+  const r = Math.min(radius, count - 1);
+  const span = 2 * r + 1;
+  for (let line = 0; line < lines; line++) {
+    const start = line * lineStep;
+    const last = start + (count - 1) * step;
+    for (let channel = 0; channel < 4; channel++) {
+      let sum = source[start + channel] * (r + 1);
+      for (let i = 1; i <= r; i++) sum += source[Math.min(start + i * step, last) + channel];
+      for (let i = 0; i < count; i++) {
+        target[start + i * step + channel] = sum / span;
+        const add = Math.min(i + r + 1, count - 1);
+        const remove = Math.max(i - r, 0);
+        sum += source[start + add * step + channel] - source[start + remove * step + channel];
+      }
+    }
+  }
 }
 
 function rebuildBackground() {
@@ -587,34 +653,76 @@ function useGeneratedBackground() {
   if (backgroundFileInput) backgroundFileInput.elt.value = '';
 }
 
-function downloadBlob(fileBlob, fileName) {
-  const objectURL = URL.createObjectURL(fileBlob);
-  const downloadLink = document.createElement('a');
-  downloadLink.href = objectURL;
-  downloadLink.download = fileName;
-  document.body.appendChild(downloadLink);
-  downloadLink.click();
-  downloadLink.remove();
-  setTimeout(() => URL.revokeObjectURL(objectURL), 2000);
+// Finished exports are offered as a Download link the visitor clicks.
+// Browsers block or drop downloads a page starts on its own after a long
+// task (Chrome's "automatic downloads", Safari), so only a file ready while
+// the click that asked for it is still active (PNG) starts by itself. The
+// link's URL is kept until the next export replaces it.
+let downloadURL = null;
+
+function clearDownload() {
+  if (downloadURL) URL.revokeObjectURL(downloadURL);
+  downloadURL = null;
+  if (downloadLink) downloadLink.hide();
+}
+
+function formatBytes(bytes) {
+  return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+}
+
+function offerDownload(fileBlob, fileName, label, details) {
+  clearDownload();
+  downloadURL = URL.createObjectURL(fileBlob);
+  downloadLink.attribute('href', downloadURL);
+  downloadLink.attribute('download', fileName);
+  downloadLink.html('Download ' + label + ' (' + formatBytes(fileBlob.size) + ')');
+  downloadLink.style('display', 'flex');
+  const clickIsActive = navigator.userActivation ? navigator.userActivation.isActive : false;
+  if (clickIsActive) {
+    downloadLink.elt.click();
+    setStatus(label + ' downloading: ' + details + '. If it did not start, use the button above.');
+  } else {
+    setStatus(label + ' ready: ' + details + '.');
+    downloadLink.elt.focus({ preventScroll: true });
+  }
 }
 
 function exportFileBaseName() {
   return 'liquid-glass-' + width + 'x' + height;
 }
 
-// p5 2.x: createCanvas returns a renderer, so pass its <canvas>. The PNG is
-// taken at the end of draw(), while the WebGL frame is still in the buffer.
-let stillRequested = false;
-function saveStillImage() {
-  if (exportInProgress) return;
-  stillRequested = true;
+// WebGL canvases are only readable right after a frame is drawn (the buffer
+// is cleared once shown; Safari is strict about it). Exports register a
+// callback that draw() runs after rendering.
+let afterRenderCallbacks = [];
+function afterRender(callback) {
+  return new Promise((resolve, reject) => {
+    afterRenderCallbacks.push(() => {
+      try { resolve(callback()); } catch (error) { reject(error); }
+    });
+  });
 }
 
-function saveRequestedStill() {
-  if (!stillRequested) return;
-  stillRequested = false;
-  saveCanvas(canvasRenderer.elt, exportFileBaseName(), 'png');
-  setStatus('PNG saved at ' + width + ' × ' + height + ' px.');
+function runAfterRenderCallbacks() {
+  if (!afterRenderCallbacks.length) return;
+  const callbacks = afterRenderCallbacks;
+  afterRenderCallbacks = [];
+  callbacks.forEach(callback => callback());
+}
+
+// p5's saveCanvas clicks a detached link and revokes its URL at once, which
+// Safari drops; toBlob snapshots the canvas when called.
+async function saveStillImage() {
+  if (exportInProgress) return;
+  clearDownload();
+  try {
+    const fileBlob = await afterRender(() => new Promise((resolve, reject) => {
+      canvasRenderer.elt.toBlob(result => (result ? resolve(result) : reject(new Error('empty image'))), 'image/png');
+    }));
+    offerDownload(fileBlob, exportFileBaseName() + '.png', 'PNG', width + ' × ' + height + ' px');
+  } catch (error) {
+    setStatus('PNG could not be created (' + error.message + ').');
+  }
 }
 
 function setStatus(message) {
@@ -627,46 +735,56 @@ function setExporting(isExporting) {
   exportButtons.forEach(button => { button.elt.disabled = isExporting; });
 }
 
-function waitForAnimationFrame() {
-  return new Promise(resolve => requestAnimationFrame(resolve));
-}
-
 function exportDurationSeconds() {
   const selectedDuration = durationSelect.value();
   const requestedDuration = selectedDuration === 'custom'
     ? Number(customDurationInput.value())
     : Number(selectedDuration);
   if (!Number.isFinite(requestedDuration) || requestedDuration < 0.5 || requestedDuration > 300) {
-    exportStatus.html('Enter a duration from 0.5 to 300 seconds. Long GIFs can use substantial memory.');
+    setStatus('Enter a duration from 0.5 to 300 seconds. Long GIFs can use substantial memory.');
     return null;
   }
   return requestedDuration;
+}
+
+function durationLabel(seconds) {
+  return (Number.isInteger(seconds) ? seconds : seconds.toFixed(1)) + ' s';
 }
 
 async function recordMp4Video() {
   if (exportInProgress) return;
   const seconds = exportDurationSeconds();
   if (seconds === null) return;
-  setExporting(true);
   const framesPerSecond = Number(frameRateSelect.value());
-  const sourceCanvas = canvasRenderer.elt;
-
-  if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined' || typeof Mp4Muxer === 'undefined') {
-    await recordVideoFallback(sourceCanvas, seconds, framesPerSecond);
+  setExporting(true);
+  clearDownload();
+  try {
+    const encoded = await encodeMp4(seconds, framesPerSecond);
+    if (!encoded) await recordVideoFallback(canvasRenderer.elt, seconds, framesPerSecond);
+  } catch (error) {
+    // A WebCodecs failure (configuration, encoder) falls back to the
+    // browser's own recorder.
+    try {
+      setStatus('MP4 encoder failed (' + error.message + '); recording with the browser instead…');
+      await recordVideoFallback(canvasRenderer.elt, seconds, framesPerSecond);
+    } catch (fallbackError) {
+      setStatus('This browser could not record video (' + fallbackError.message + ').');
+    }
+  } finally {
     setExporting(false);
-    return;
   }
+}
 
+// WebCodecs H.264 + mp4-muxer, frame by frame (exact timing, any length).
+// Returns false when this browser cannot encode H.264 this way.
+async function encodeMp4(seconds, framesPerSecond) {
+  if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined' || typeof Mp4Muxer === 'undefined') return false;
   const encodeWidth = width + (width % 2);
   const encodeHeight = height + (height % 2);
-  const codecCandidates = ['avc1.42001f', 'avc1.4d001f'];
+  const codecCandidates = ['avc1.42001f', 'avc1.4d001f', 'avc1.640028'];
   const supportResults = await Promise.all(codecCandidates.map(codec => VideoEncoder.isConfigSupported({ codec, width: encodeWidth, height: encodeHeight, bitrate: 12000000, framerate: framesPerSecond }).catch(() => ({ supported: false }))));
   const supportedIndex = supportResults.findIndex(result => result.supported);
-  if (supportedIndex < 0) {
-    await recordVideoFallback(sourceCanvas, seconds, framesPerSecond);
-    setExporting(false);
-    return;
-  }
+  if (supportedIndex < 0) return false;
 
   const codec = codecCandidates[supportedIndex];
   const mp4Target = new Mp4Muxer.ArrayBufferTarget();
@@ -682,52 +800,48 @@ async function recordMp4Video() {
     error: encodingError => { encoderFailure = encodingError; }
   });
   const bitrate = constrain(round(encodeWidth * encodeHeight * framesPerSecond * 0.18), 5000000, 40000000);
-  encoder.configure({ codec, width: encodeWidth, height: encodeHeight, bitrate, framerate: framesPerSecond, latencyMode: 'quality' });
+  encoder.configure({ codec, width: encodeWidth, height: encodeHeight, bitrate, framerate: framesPerSecond });
 
   const recordingCanvas = document.createElement('canvas');
   recordingCanvas.width = encodeWidth;
   recordingCanvas.height = encodeHeight;
   const recordingContext = recordingCanvas.getContext('2d', { alpha: false });
-  const totalFrames = round(seconds * framesPerSecond);
+  const totalFrames = Math.max(1, round(seconds * framesPerSecond));
 
-  async function captureMp4Frame(frameNumber) {
-    if (frameNumber >= totalFrames || encoderFailure) return;
-    await waitForAnimationFrame();
-    recordingContext.fillStyle = '#000';
-    recordingContext.fillRect(0, 0, encodeWidth, encodeHeight);
-    recordingContext.drawImage(sourceCanvas, 0, 0, width, height);
+  setStatus('Recording MP4… 0%');
+  for (let frameNumber = 0; frameNumber < totalFrames && !encoderFailure; frameNumber++) {
+    await afterRender(() => {
+      recordingContext.fillStyle = '#000';
+      recordingContext.fillRect(0, 0, encodeWidth, encodeHeight);
+      recordingContext.drawImage(canvasRenderer.elt, 0, 0, width, height);
+    });
     const timestamp = round(frameNumber * 1000000 / framesPerSecond);
     const videoFrame = new VideoFrame(recordingCanvas, { timestamp, duration: round(1000000 / framesPerSecond) });
     encoder.encode(videoFrame, { keyFrame: frameNumber % (framesPerSecond * 2) === 0 });
     videoFrame.close();
-    if (frameNumber % max(1, framesPerSecond) === 0) exportStatus.html('Recording MP4… ' + round(frameNumber / totalFrames * 100) + '%');
-    await captureMp4Frame(frameNumber + 1);
+    if (frameNumber % max(1, framesPerSecond) === 0) setStatus('Recording MP4… ' + round(frameNumber / totalFrames * 100) + '%');
   }
-
-  exportStatus.html('Recording MP4… 0%');
-  await captureMp4Frame(0);
+  setStatus('Finishing MP4…');
   await encoder.flush();
   encoder.close();
-  if (encoderFailure) {
-    exportStatus.html('MP4 encoding failed: ' + encoderFailure.message);
-    setExporting(false);
-    return;
-  }
+  if (encoderFailure) throw encoderFailure;
   muxer.finalize();
-  downloadBlob(new Blob([mp4Target.buffer], { type: 'video/mp4' }), exportFileBaseName() + '.mp4');
-  exportStatus.html('MP4 saved' + (encodeWidth !== width || encodeHeight !== height ? ' (odd dimensions padded by 1 px).' : '.'));
-  setExporting(false);
+  const padded = encodeWidth !== width || encodeHeight !== height ? ' (padded to even size)' : '';
+  offerDownload(new Blob([mp4Target.buffer], { type: 'video/mp4' }), exportFileBaseName() + '.mp4', 'MP4',
+    encodeWidth + ' × ' + encodeHeight + ' px, ' + durationLabel(seconds) + padded);
+  return true;
 }
 
+// MediaRecorder records in real time; Safari produces MP4, others WebM.
 async function recordVideoFallback(sourceCanvas, seconds, framesPerSecond) {
   if (typeof MediaRecorder === 'undefined' || !sourceCanvas.captureStream) {
-    exportStatus.html('This browser cannot record video. Try current Chrome, Edge, or Safari.');
+    setStatus('This browser cannot record video. Try current Chrome, Edge or Safari.');
     return;
   }
   const mimeCandidates = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
   const mimeType = mimeCandidates.find(candidate => MediaRecorder.isTypeSupported(candidate));
   if (!mimeType) {
-    exportStatus.html('No supported recording codec was found.');
+    setStatus('No supported recording format was found in this browser.');
     return;
   }
   const chunks = [];
@@ -735,13 +849,18 @@ async function recordVideoFallback(sourceCanvas, seconds, framesPerSecond) {
   recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
   const finished = new Promise(resolve => { recorder.onstop = resolve; });
   recorder.start(250);
-  exportStatus.html(mimeType.includes('mp4') ? 'Recording MP4…' : 'MP4 unavailable; recording WebM fallback…');
+  setStatus(mimeType.includes('mp4') ? 'Recording MP4…' : 'Recording WebM (this browser cannot make MP4)…');
   await new Promise(resolve => setTimeout(resolve, seconds * 1000));
   recorder.stop();
   await finished;
   const extension = mimeType.includes('mp4') ? 'mp4' : 'webm';
-  downloadBlob(new Blob(chunks, { type: mimeType }), exportFileBaseName() + '.' + extension);
-  exportStatus.html(extension === 'mp4' ? 'MP4 saved.' : 'WebM saved because this browser cannot encode MP4.');
+  const fileBlob = new Blob(chunks, { type: mimeType.split(';')[0] });
+  if (!fileBlob.size) {
+    setStatus('The recording came out empty. Try again, or try another browser.');
+    return;
+  }
+  offerDownload(fileBlob, exportFileBaseName() + '.' + extension, extension.toUpperCase(),
+    width + ' × ' + height + ' px, ' + durationLabel(seconds));
 }
 
 async function recordGifImage() {
@@ -753,38 +872,42 @@ async function recordGifImage() {
   const seconds = exportDurationSeconds();
   if (seconds === null) return;
   setExporting(true);
-  const gifRate = 12;
-  const maximumEdge = 800;
-  const scale = min(1, maximumEdge / max(width, height));
-  const gifWidth = max(2, round(width * scale));
-  const gifHeight = max(2, round(height * scale));
-  const gifCanvas = document.createElement('canvas');
-  gifCanvas.width = gifWidth;
-  gifCanvas.height = gifHeight;
-  const gifContext = gifCanvas.getContext('2d', { alpha: false });
-  const gif = new GIF({ workers: 2, quality: 10, width: gifWidth, height: gifHeight, workerScript: GIF_WORKER_URL });
-  const totalFrames = round(seconds * gifRate);
-  gif.on('progress', progress => exportStatus.html('Encoding GIF… ' + round(progress * 100) + '%'));
-  gif.on('finished', fileBlob => {
-    downloadBlob(fileBlob, exportFileBaseName() + '.gif');
-    exportStatus.html('GIF saved at ' + gifWidth + ' × ' + gifHeight + ' px.');
+  clearDownload();
+  try {
+    const gifRate = 12;
+    const maximumEdge = 800;
+    const scale = min(1, maximumEdge / max(width, height));
+    const gifWidth = max(2, round(width * scale));
+    const gifHeight = max(2, round(height * scale));
+    const gifCanvas = document.createElement('canvas');
+    gifCanvas.width = gifWidth;
+    gifCanvas.height = gifHeight;
+    const gifContext = gifCanvas.getContext('2d', { alpha: false, willReadFrequently: true });
+    const gif = new GIF({ workers: 2, quality: 10, width: gifWidth, height: gifHeight, workerScript: GIF_WORKER_URL });
+    const totalFrames = Math.max(1, round(seconds * gifRate));
+    for (let frameNumber = 0; frameNumber < totalFrames; frameNumber++) {
+      await new Promise(resolve => setTimeout(resolve, 1000 / gifRate));
+      await afterRender(() => {
+        gifContext.fillStyle = '#000';
+        gifContext.fillRect(0, 0, gifWidth, gifHeight);
+        gifContext.drawImage(canvasRenderer.elt, 0, 0, gifWidth, gifHeight);
+      });
+      gif.addFrame(gifContext, { copy: true, delay: round(1000 / gifRate) });
+      setStatus('Capturing GIF… ' + round((frameNumber + 1) / totalFrames * 100) + '%');
+    }
+    setStatus('Encoding GIF…');
+    const fileBlob = await new Promise((resolve, reject) => {
+      gif.on('progress', progress => setStatus('Encoding GIF… ' + round(progress * 100) + '%'));
+      gif.on('finished', resolve);
+      gif.on('abort', () => reject(new Error('encoding stopped')));
+      gif.render();
+    });
+    offerDownload(fileBlob, exportFileBaseName() + '.gif', 'GIF', gifWidth + ' × ' + gifHeight + ' px, ' + durationLabel(seconds) + ' at 12 fps');
+  } catch (error) {
+    setStatus('GIF could not be created (' + error.message + ').');
+  } finally {
     setExporting(false);
-  });
-
-  async function captureGifFrame(frameNumber) {
-    if (frameNumber >= totalFrames) return;
-    await new Promise(resolve => setTimeout(resolve, 1000 / gifRate));
-    gifContext.fillStyle = '#000';
-    gifContext.fillRect(0, 0, gifWidth, gifHeight);
-    gifContext.drawImage(canvasRenderer.elt, 0, 0, gifWidth, gifHeight);
-    gif.addFrame(gifContext, { copy: true, delay: round(1000 / gifRate) });
-    exportStatus.html('Capturing GIF… ' + round((frameNumber + 1) / totalFrames * 100) + '%');
-    await captureGifFrame(frameNumber + 1);
   }
-
-  await captureGifFrame(0);
-  exportStatus.html('Encoding GIF…');
-  gif.render();
 }
 
 
@@ -1091,6 +1214,8 @@ function createControls() {
   exportButtons[0].attribute('aria-label', 'Save PNG');
   exportButtons[1].attribute('aria-label', 'Record MP4');
   exportButtons[2].attribute('aria-label', 'Record GIF');
+  downloadLink = createA('#', '').parent(exportSection).addClass('ks-download');
+  downloadLink.hide();
   exportStatus = createDiv('Ready to export. GIFs are 12 fps, up to 800 px.').parent(exportSection).addClass('ks-status');
   exportStatus.attribute('role', 'status');
   exportStatus.attribute('aria-live', 'polite');
