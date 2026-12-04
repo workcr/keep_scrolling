@@ -711,10 +711,3 @@ nav a {
     gap: 8px;
   }
 }
-
-/* Header: the current section (Playground) is underlined. */
-nav a.nav-current {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
-}

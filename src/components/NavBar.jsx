@@ -9,20 +9,11 @@ export default function NavBar() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const isGalleryRoute = location.pathname === "/gallery";
-  const isPlaygroundRoute = location.pathname.startsWith("/playground");
   // Home, gallery and Playground: the piece under the pointer.
   const hoverProject = useHoverProject();
   const showHoverProject =
     (location.pathname === "/" || isGalleryRoute || /^\/playground\/?$/.test(location.pathname)) && hoverProject;
-  const playgroundLink = (
-    <Link
-      to="/playground/"
-      className={isPlaygroundRoute ? "nav-current" : undefined}
-      aria-current={isPlaygroundRoute ? "page" : undefined}
-    >
-      Playground
-    </Link>
-  );
+  const playgroundLink = <Link to="/playground/">Playground</Link>;
   const activeFilter =
     searchParams.get("client") ||
     searchParams.get("project") ||

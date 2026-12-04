@@ -58,7 +58,7 @@ describe("NavBar", () => {
     act(() => setHoverProject(null));
   });
 
-  it("puts Playground after Gallery and Filters and underlines it on its pages", () => {
+  it("puts Playground after Gallery and Filters, with no current-page marker like the other links", () => {
     const pg = render(
       <MemoryRouter initialEntries={["/playground/liquid-glass"]}>
         <NavBar />
@@ -66,7 +66,7 @@ describe("NavBar", () => {
     );
     const names = [...pg.container.querySelectorAll("nav a")].map((a) => a.textContent);
     expect(names).toEqual(["R–––M", "Gallery", "Filters", "Playground", "About"]);
-    expect(within(pg.container).getByRole("link", { name: "Playground" })).toHaveAttribute("aria-current", "page");
+    expect(within(pg.container).getByRole("link", { name: "Playground" })).not.toHaveAttribute("aria-current");
     pg.unmount();
 
     const project = render(
