@@ -58,10 +58,9 @@ export default function NavBar() {
             {titleCase(activeFilter)}
           </button>
         )}
-        <Link to="/playground/" className="ml-auto">
-          Playground
+        <Link to="/about" className="ml-auto">
+          About
         </Link>
-        <Link to="/about">About</Link>
       </div>
 
       {activeFilter && (
