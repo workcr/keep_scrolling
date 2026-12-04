@@ -401,6 +401,33 @@ input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid #000; o
   margin-top: 4px;
 }
 
+/* A finished export: a filled pill the visitor clicks to save the file
+   (browsers block downloads that start on their own after a long task). */
+.ks-download {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border: 1px solid #000;
+  border-radius: 999px;
+  background: #000;
+  color: #fff;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ks-download:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .ks-download:hover { background: #fff; color: #000; }
+}
+
 .ks-status {
   margin-top: 12px;
   padding-top: 12px;
@@ -433,7 +460,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid #000; o
     padding-top: 20px;
   }
 
-  button, input[type="number"] { min-height: 44px; }
+  button, input[type="number"], .ks-download { min-height: 44px; }
   .ks-pill-select { border-radius: 22px; }
   .ks-control-row { min-height: 48px; grid-template-columns: minmax(0, 1fr) 40% 44px; }
   .ks-pill-select .ks-pill-option { min-height: 44px; }
