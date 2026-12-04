@@ -986,18 +986,33 @@ function slug(text) {
 }
 
 // A section: rule, title, optional detail or Reset on the right.
+// Collapsible section: the whole title row toggles it (the chevron alone is
+// a small target). Controls go in the returned body.
 function section(parentElement, title, options = {}) {
   const root = createElement('section').parent(parentElement).addClass('ks-section');
   const header = createDiv().parent(root).addClass('ks-section-header');
-  createElement('h2', title).parent(header).addClass('ks-section-title');
+  const heading = createElement('h2').parent(header).addClass('ks-section-title');
+  const bodyId = 'ks-section-' + slug(title);
+  const toggle = createButton(title).parent(heading).addClass('ks-section-toggle');
+  toggle.elt.type = 'button';
+  toggle.attribute('aria-controls', bodyId);
   if (options.detail) options.detail(header);
   if (options.resettable) {
     textButton(header, 'Reset', () => {
       root.elt.querySelectorAll('.ks-control-row').forEach(row => row.ksReset && row.ksReset());
       if (options.onReset) options.onReset();
-    }, 'ks-link-button').attribute('aria-label', 'Reset ' + title.toLowerCase() + ' settings');
+    }, 'ks-link-button ks-section-reset').attribute('aria-label', 'Reset ' + title.toLowerCase() + ' settings');
   }
-  return root;
+  createSpan('').parent(header).addClass('ks-section-chevron').attribute('aria-hidden', 'true');
+  const body = createDiv().parent(root).addClass('ks-section-body').id(bodyId);
+  const inner = createDiv().parent(body).addClass('ks-section-inner');
+  const setOpen = isOpen => {
+    root.elt.classList.toggle('is-open', isOpen);
+    toggle.attribute('aria-expanded', String(isOpen));
+  };
+  toggle.elt.addEventListener('click', () => setOpen(!root.elt.classList.contains('is-open')));
+  setOpen(Boolean(options.open));
+  return inner;
 }
 
 function field(parentElement, label) {
@@ -1228,7 +1243,7 @@ function createControls() {
   updateMotionControls();
 
   // Glass
-  const glassSection = section(panel, 'Glass', { resettable: true });
+  const glassSection = section(panel, 'Glass', { resettable: true, open: true });
   depthSlider = control(glassSection, 'Lens height', 0.18, 0.78, 0.48, 0.01);
   mergeSlider = control(glassSection, 'Merge distance', 0.04, 0.26, 0.19, 0.005);
   iorSlider = control(glassSection, 'Index of refraction', 1.02, 1.65, 1.38, 0.01);

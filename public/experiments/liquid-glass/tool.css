@@ -40,7 +40,7 @@ html, body {
 /* Layout: the stage keeps the whole canvas in view; the panel scrolls. */
 .ks-app {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--ks-panel-width);
+  grid-template-columns: var(--ks-panel-width) minmax(0, 1fr);
   height: 100dvh;
 }
 
@@ -65,8 +65,9 @@ html, body {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  order: -1;
   padding: var(--ks-gutter) var(--ks-gutter) 48px;
-  border-left: 1px solid var(--ks-rule);
+  border-right: 1px solid var(--ks-rule);
   scrollbar-width: thin;
 }
 
@@ -86,25 +87,96 @@ html, body {
   max-width: 30em;
 }
 
-/* Sections */
+/* Sections: collapsible. The title button covers the whole header row;
+   Reset sits above it. Glass starts open. */
 .ks-section {
-  padding: 12px 0 24px;
   border-top: 1px solid #000;
 }
 
 .ks-section-header {
+  position: relative;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  min-height: 48px;
 }
 
 .ks-section-title {
+  flex: 1;
   margin: 0;
   font-size: 16px;
   font-weight: 400;
   line-height: 20px;
+}
+
+.ks-section-toggle,
+.ks-section-toggle:hover {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+/* No press scale here: a transform would shrink the click area mid-click. */
+.ks-section-toggle:active { transform: none; }
+
+.ks-section-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.ks-section-toggle:focus-visible { outline: none; }
+.ks-section-toggle:focus-visible::after { outline: 2px solid #000; outline-offset: -2px; }
+
+.ks-section-reset { position: relative; z-index: 1; }
+.ks-section:not(.is-open) .ks-section-reset { visibility: hidden; }
+
+.ks-section-chevron {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  margin: 0 4px 0 2px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.3s var(--ks-ease);
+  pointer-events: none;
+}
+
+.ks-section.is-open .ks-section-chevron { transform: translateY(2px) rotate(225deg); }
+
+/* Height animates through grid rows; hidden content leaves the tab order. */
+.ks-section-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.3s var(--ks-ease), visibility 0s;
+}
+
+.ks-section:not(.is-open) .ks-section-body {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 0.3s var(--ks-ease), visibility 0s 0.3s;
+}
+
+/* The 4px pad keeps focus rings from being clipped. */
+.ks-section-inner {
+  min-height: 0;
+  overflow: hidden;
+  margin: -4px;
+  padding: 4px;
+}
+
+/* Bottom spacing lives inside the clipped area so a closed section is
+   exactly its header row. */
+.ks-section-inner::after {
+  content: "";
+  display: block;
+  height: 16px;
 }
 
 .ks-section-detail {
@@ -466,8 +538,9 @@ input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid #000; o
   }
 
   .ks-panel {
+    order: 0;
     overflow: visible;
-    border-left: 0;
+    border-right: 0;
     padding-top: 20px;
   }
 
