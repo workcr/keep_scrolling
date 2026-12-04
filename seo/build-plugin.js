@@ -14,6 +14,7 @@ import path from "node:path";
 import { createAltLookup } from "../src/altText.js";
 import { csvToObjects, projectsFromCsv } from "../src/csv.js";
 import { compareForProject } from "../src/order.js";
+import { EXPERIMENTS, PLAYGROUND } from "../src/playground.js";
 import { SITE, projectDescription, projectTitle, titleCase } from "../src/site.js";
 import { previousNames, slugifyProjectName } from "../src/utils.js";
 
@@ -186,7 +187,7 @@ function projectLinks(projects, base) {
 }
 
 function nav(base) {
-  return `<nav><a href="${base}">Home</a> · <a href="${base}gallery">Gallery</a> · <a href="${base}filters">Filters</a> · <a href="${base}about">About</a></nav>`;
+  return `<nav><a href="${base}">Home</a> · <a href="${base}gallery">Gallery</a> · <a href="${base}filters">Filters</a> · <a href="${base}playground">Playground</a> · <a href="${base}about">About</a></nav>`;
 }
 
 function buildPages(projects, base) {
@@ -248,6 +249,60 @@ function buildPages(projects, base) {
       body: `${header(`Browse the work of ${SITE.name}`)}<main>${projectLinks(projects, base)}</main>`
     }
   ];
+
+  // Playground. The index is written as playground/index.html because
+  // playground/ is also the folder of the experiment pages: Apache answers
+  // /playground with a redirect to /playground/ and serves this file.
+  const experimentLinks = `<ul>${EXPERIMENTS.map(
+    (experiment) =>
+      `<li><a href="${base}playground/${escapeHtml(experiment.slug)}">${escapeHtml(experiment.title)}</a> — ${escapeHtml(experiment.summary)}</li>`
+  ).join("")}</ul>`;
+  pages.push({
+    route: "/playground/",
+    file: "playground/index.html",
+    title: `${PLAYGROUND.title} — ${SITE.name}`,
+    description: PLAYGROUND.description,
+    graph: [
+      personNode(),
+      {
+        "@type": "CollectionPage",
+        "@id": `${SITE.url}/playground/#page`,
+        url: `${SITE.url}/playground/`,
+        name: `${PLAYGROUND.title} — ${SITE.name}`,
+        isPartOf: { "@id": `${SITE.url}/#website` },
+        hasPart: EXPERIMENTS.map((experiment) => ({ "@id": `${SITE.url}/playground/${experiment.slug}#app` }))
+      }
+    ],
+    body: `${header(`${PLAYGROUND.title} — ${SITE.name}`)}<main><p>${escapeHtml(PLAYGROUND.description)}</p>${experimentLinks}</main>`
+  });
+  for (const experiment of EXPERIMENTS) {
+    const url = `${SITE.url}/playground/${experiment.slug}`;
+    pages.push({
+      route: `/playground/${experiment.slug}`,
+      file: `playground/${experiment.slug}.html`,
+      title: `${experiment.title} — Playground — ${SITE.name}`,
+      description: experiment.description,
+      image: `${SITE.url}/${experiment.shareImage || experiment.poster}`,
+      graph: [
+        personNode(),
+        {
+          "@type": "WebApplication",
+          "@id": `${url}#app`,
+          url,
+          name: experiment.title,
+          description: experiment.description,
+          applicationCategory: "DesignApplication",
+          operatingSystem: "Any (web browser with WebGL)",
+          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          image: `${SITE.url}/${experiment.poster}`,
+          dateCreated: experiment.year,
+          creator: { "@id": `${SITE.url}/#person` },
+          isPartOf: { "@id": `${SITE.url}/#website` }
+        }
+      ],
+      body: `${header(experiment.title)}<main><p>${escapeHtml(experiment.description)}</p><p>This tool needs JavaScript and WebGL.</p><p><a href="${base}playground/">More experiments</a></p></main>`
+    });
+  }
 
   for (const project of projects) {
     const title = projectTitle(project.name);
@@ -408,6 +463,8 @@ ${ABOUT_TEXT.join("\n\n")}
 - [About](${SITE.url}/about): Biography, background and contact links.
 - [Gallery](${SITE.url}/gallery): All work in one scrolling grid.
 - [Filters](${SITE.url}/filters): Browse by client, project, category and discipline.
+- [Playground](${SITE.url}/playground/): Interactive graphics experiments.
+${EXPERIMENTS.map((experiment) => `  - [${experiment.title}](${SITE.url}/playground/${experiment.slug}): ${experiment.description}`).join("\n")}
 
 ## Projects
 

@@ -16,6 +16,7 @@ describe("NavBar", () => {
     expect(screen.getByRole("link", { name: "R–––M" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Gallery" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Filters" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Playground" })).toHaveAttribute("href", "/playground/");
     expect(screen.getByRole("link", { name: "About" })).toBeInTheDocument();
   });
 

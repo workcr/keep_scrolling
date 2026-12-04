@@ -1,0 +1,36 @@
+# Playground
+
+Interactive experiments live at `/playground/<slug>`. Each one is a static
+page in `public/experiments/<slug>/`, shown in a full-height frame under the
+site header (`src/pages/PlaygroundExperimentPage.jsx`). The frame keeps an
+experiment's globals, WebGL context and timers out of the site, and unloads
+them when the visitor leaves.
+
+## Add an experiment
+
+1. Put its files in `public/experiments/<slug>/`, with `index.html` as the entry
+   point. Everything it loads must be served from this site: the production
+   Content-Security-Policy (`public/.htaccess`) blocks scripts, styles and
+   workers from other hosts, and inline `<script>`/`<style>`. Download
+   libraries into a `vendor/` folder; use the site font with
+   `url("../../assets/fonts/OctagridCR-Regular.woff")`.
+2. Add a square poster (`poster.webp`, plus `poster.jpg` for share previews).
+3. Add an entry at the top of `EXPERIMENTS` in `src/playground.js`.
+4. `npm test` checks the files exist and nothing loads from another host.
+   The build writes its SEO page, sitemap and llms.txt entries.
+
+## Surface Refractive Metaballs (`liquid-glass`)
+
+Copied from `workcr/Graphic-Experiments` (`experiments/liquid-glass`,
+commit 0f1bc45). The shader, motion and frost code are unchanged. Changes for
+the site:
+
+- Interface restyled and regrouped (Canvas, Background, Motion, Glass,
+  Export) in `tool.css`; controls work from the keyboard.
+- Bug fixes: the typography background asked for "Octagrid CR", which only
+  exists on computers with the font installed (others saw Times); PNG export
+  crashed under p5.js 2.x.
+- CSP: mp4-muxer and gif.js are vendored; uploads use object URLs;
+  `boot.js` stops p5.js fetching translations from jsDelivr.
+
+The two copies are now separate. Port fixes in either direction by hand.
