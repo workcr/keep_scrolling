@@ -1,0 +1,555 @@
+/* Surface Refractive Metaballs — interface.
+   Same language as keep-scrolling.com: Octagrid, black on white, thin rules,
+   pill buttons that fill black on hover (0.3s, as on project pages). */
+
+/* The site's own font file. "Octagrid CR" is the name the canvas typography
+   asks for; both names point at the same file. */
+@font-face {
+  font-family: "Octagrid";
+  src: url("../../assets/fonts/OctagridCR-Regular.woff") format("woff");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Octagrid CR";
+  src: url("../../assets/fonts/OctagridCR-Regular.woff") format("woff");
+  font-display: block;
+}
+
+:root {
+  --ks-rule: #e3e3e3;
+  --ks-muted: #6b6b6b;
+  --ks-track: #cfcfcf;
+  --ks-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --ks-gutter: 16px;
+  --ks-panel-width: 368px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: #fff;
+  color: #000;
+  font-family: "Octagrid", sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Layout: the stage keeps the whole canvas in view; the panel scrolls. */
+.ks-app {
+  display: grid;
+  grid-template-columns: var(--ks-panel-width) minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.ks-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--ks-gutter);
+  overflow: hidden;
+}
+
+.ks-stage canvas {
+  display: block;
+  /* A hairline so white or checkerboard canvases read against the page. */
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.ks-panel {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  order: -1;
+  padding: var(--ks-gutter) var(--ks-gutter) 48px;
+  border-right: 1px solid var(--ks-rule);
+  scrollbar-width: thin;
+}
+
+/* Header */
+.ks-header { padding: 0 0 24px; }
+
+.ks-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.ks-intro {
+  margin: 8px 0 0;
+  color: var(--ks-muted);
+  max-width: 30em;
+}
+
+/* Sections: collapsible. The title button covers the whole header row;
+   Reset sits above it. Glass starts open. */
+.ks-section {
+  border-top: 1px solid #000;
+}
+
+.ks-section-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.ks-section-title {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.ks-section-toggle,
+.ks-section-toggle:hover {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+/* No press scale here: a transform would shrink the click area mid-click. */
+.ks-section-toggle:active { transform: none; }
+
+.ks-section-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.ks-section-toggle:focus-visible { outline: none; }
+.ks-section-toggle:focus-visible::after { outline: 2px solid #000; outline-offset: -2px; }
+
+.ks-section-reset { position: relative; z-index: 1; }
+.ks-section:not(.is-open) .ks-section-reset { visibility: hidden; }
+
+.ks-section-chevron {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  margin: 0 4px 0 2px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.3s var(--ks-ease);
+  pointer-events: none;
+}
+
+.ks-section.is-open .ks-section-chevron { transform: translateY(2px) rotate(225deg); }
+
+/* Height animates through grid rows; hidden content leaves the tab order. */
+.ks-section-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.3s var(--ks-ease), visibility 0s;
+}
+
+.ks-section:not(.is-open) .ks-section-body {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 0.3s var(--ks-ease), visibility 0s 0.3s;
+}
+
+/* The 4px pad keeps focus rings from being clipped. */
+.ks-section-inner {
+  min-height: 0;
+  overflow: hidden;
+  margin: -4px;
+  padding: 4px;
+}
+
+/* Bottom spacing lives inside the clipped area so a closed section is
+   exactly its header row. */
+.ks-section-inner::after {
+  content: "";
+  display: block;
+  height: 16px;
+}
+
+.ks-section-detail {
+  color: var(--ks-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ks-field { margin-bottom: 12px; transition: opacity 0.2s var(--ks-ease); }
+
+/* A built-in background while an upload is in use: still clickable. */
+.ks-field.is-inactive { opacity: 0.4; }
+.ks-field.is-inactive:hover,
+.ks-field.is-inactive:focus-within { opacity: 1; }
+
+.ks-field-label {
+  margin-bottom: 6px;
+  color: var(--ks-muted);
+}
+
+.ks-meta {
+  margin-top: 8px;
+  color: var(--ks-muted);
+}
+
+/* Buttons and inputs: the site's pill. */
+button,
+input[type="number"] {
+  min-height: 36px;
+  margin: 0;
+  border: 1px solid #000;
+  border-radius: 999px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+}
+
+button {
+  padding: 0 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.3s var(--ks-ease), color 0.3s var(--ks-ease);
+}
+
+@media (hover: hover) {
+  button:hover { background: #000; color: #fff; }
+}
+
+button:active { transform: scale(0.98); }
+
+button:disabled {
+  opacity: 0.35;
+  cursor: progress;
+  pointer-events: none;
+}
+
+input[type="number"] {
+  width: 84px;
+  padding: 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+
+/* Text-only buttons (Reset, Remove): underline on hover, no pill. */
+.ks-link-button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ks-muted);
+}
+
+@media (hover: hover) {
+  .ks-link-button:hover {
+    background: none;
+    color: #000;
+    text-decoration: underline;
+  }
+}
+
+.ks-block-button {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.ks-inline-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 12px;
+}
+
+/* Dropdown (pill). Stays rounded when open; long lists scroll inside. */
+.ks-pill-select {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid #000;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.ks-pill-select .ks-pill-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px 0 14px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .ks-pill-select .ks-pill-trigger:hover { background: #fff; color: #000; }
+}
+
+.ks-pill-select .ks-pill-trigger:focus-visible { outline-offset: -4px; border-radius: 18px; }
+
+.ks-pill-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ks-pill-chevron {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.2s var(--ks-ease);
+}
+
+.ks-pill-select.is-open .ks-pill-chevron { transform: translateY(2px) rotate(225deg); }
+
+.ks-pill-options {
+  display: none;
+  max-height: 264px;
+  overflow-y: auto;
+  padding: 4px 0;
+  border-top: 1px solid var(--ks-rule);
+}
+
+.ks-pill-select.is-open .ks-pill-options { display: block; }
+
+.ks-pill-select .ks-pill-option {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  white-space: normal;
+  transition: none;
+}
+
+.ks-pill-select .ks-pill-option:focus-visible { outline-offset: -2px; }
+
+.ks-pill-select .ks-pill-option.is-selected {
+  background: #000;
+  color: #fff;
+}
+
+@media (hover: hover) {
+  .ks-pill-select .ks-pill-option:not(.is-selected):hover {
+    background: #f0f0f0;
+    color: #000;
+  }
+}
+
+/* Sliders: label, track, value. Thin rule track, filled to the value. */
+.ks-control-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px 44px;
+  gap: 12px;
+  align-items: center;
+  min-height: 36px;
+  border-bottom: 1px solid var(--ks-rule);
+  transition: opacity 0.2s var(--ks-ease);
+}
+
+.ks-control-row.is-disabled { opacity: 0.3; }
+
+.ks-control-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+
+.ks-control-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="range"] {
+  --fill: 50%;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]:disabled { cursor: default; }
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 1px;
+  background: linear-gradient(to right, #000 var(--fill), var(--ks-track) var(--fill));
+}
+
+input[type="range"]::-moz-range-track {
+  height: 1px;
+  background: linear-gradient(to right, #000 var(--fill), var(--ks-track) var(--fill));
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -6.5px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid #000;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s var(--ks-ease), background-color 0.15s var(--ks-ease);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 1px solid #000;
+  border-radius: 50%;
+  background: #fff;
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  background: #000;
+  transform: scale(1.15);
+}
+
+input[type="range"]:focus-visible { outline: none; }
+input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid #000; outline-offset: 2px; }
+input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid #000; outline-offset: 2px; }
+
+/* Upload: our button opens the hidden native picker. */
+.ks-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ks-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ks-upload-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Export */
+.ks-export-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.ks-export-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* A finished export: a filled pill the visitor clicks to save the file
+   (browsers block downloads that start on their own after a long task). */
+.ks-download {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border: 1px solid #000;
+  border-radius: 999px;
+  background: #000;
+  color: #fff;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ks-download:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .ks-download:hover { background: #fff; color: #000; }
+}
+
+.ks-open-link {
+  margin-top: 8px;
+  color: var(--ks-muted);
+  text-align: center;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .ks-open-link:hover { color: #000; text-decoration: underline; }
+}
+
+.ks-status {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ks-rule);
+  color: var(--ks-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Phones and narrow windows: the preview stays pinned on top while the
+   controls scroll underneath, so every change is visible as you make it. */
+@media (max-width: 760px) {
+  .ks-app {
+    display: block;
+    height: auto;
+  }
+
+  .ks-stage {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: min(56dvh, 100vw);
+    padding: 12px;
+    background: #fff;
+    border-bottom: 1px solid var(--ks-rule);
+  }
+
+  .ks-panel {
+    order: 0;
+    overflow: visible;
+    border-right: 0;
+    padding-top: 20px;
+  }
+
+  button, input[type="number"], .ks-download { min-height: 44px; }
+  .ks-pill-select { border-radius: 22px; }
+  .ks-control-row { min-height: 48px; grid-template-columns: minmax(0, 1fr) 40% 44px; }
+  .ks-pill-select .ks-pill-option { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+}

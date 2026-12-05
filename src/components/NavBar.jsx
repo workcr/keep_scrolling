@@ -9,9 +9,11 @@ export default function NavBar() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const isGalleryRoute = location.pathname === "/gallery";
-  // Home and gallery: the project of the piece under the pointer.
+  // Home, gallery and Playground: the piece under the pointer.
   const hoverProject = useHoverProject();
-  const showHoverProject = (location.pathname === "/" || isGalleryRoute) && hoverProject;
+  const showHoverProject =
+    (location.pathname === "/" || isGalleryRoute || /^\/playground\/?$/.test(location.pathname)) && hoverProject;
+  const playgroundLink = <Link to="/playground/">Playground</Link>;
   const activeFilter =
     searchParams.get("client") ||
     searchParams.get("project") ||
@@ -33,13 +35,15 @@ export default function NavBar() {
       <div className="flex gap-5 lg:gap-28 w-full">
         <Link to="/">R–––M</Link>
         {location.pathname.includes("project") ? (
-          <Link to="/gallery">
-            Gallery
-          </Link>
+          <>
+            <Link to="/gallery">Gallery</Link>
+            {playgroundLink}
+          </>
         ) : (
           <>
             <Link to="/gallery">Gallery</Link>
             <Link to="/filters">Filters</Link>
+            {playgroundLink}
             {showHoverProject && (
               <span className="nav-hover-project" aria-hidden="true">
                 {titleCase(hoverProject)}

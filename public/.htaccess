@@ -19,8 +19,10 @@ RedirectMatch 404 /\.(?!well-known/)
   # Scripts may only come from this site. Media is allowed from any HTTPS host
   # because the Google Sheet decides where images/videos live (R2 today).
   # Data comes from Google Sheets (which redirects to googleusercontent.com).
-  # Vimeo is allowed as a frame for any embeds left in the sheet.
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; media-src 'self' https:; font-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; frame-src https://player.vimeo.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
+  # Frames: this site's own Playground experiments (/experiments/...) and
+  # Vimeo, for any embeds left in the sheet. blob: lets Playground tools show
+  # a visitor's own image or video, which never leaves their browser.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; frame-src 'self' https://player.vimeo.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
   Header unset X-Powered-By
 </IfModule>
 
