@@ -3,6 +3,7 @@ import { Link, useLoaderData, useLocation } from "react-router-dom";
 import MediaCard from "../components/MediaCard";
 import Seo from "../components/Seo";
 import { useHoverProjectTracking } from "../hoverProject";
+import { withPlaygroundItems } from "../playground";
 import { SITE } from "../site";
 import { slugifyProjectName } from "../utils";
 
@@ -116,9 +117,10 @@ function GalleryItem({ item, twoCol, eagerVideo }) {
   return (
     <Link
       ref={linkRef}
-      to={`/project/${slug}`}
+      to={item.href || `/project/${slug}`}
       className={twoCol ? "gallery-grid-item gallery-grid-item--2col" : "gallery-grid-item"}
-      data-project-name={item.project || undefined}
+      data-project-name={item.linkLabel || item.project || undefined}
+      aria-label={item.href ? `Open ${item.linkLabel}` : undefined}
     >
       <MediaCard
         {...item}
@@ -165,14 +167,16 @@ export default function GalleryPage() {
       if (Array.isArray(value)) return value.some((entry) => selected.includes(String(entry)));
       return selected.includes(String(value));
     };
-    return items.filter(
+    const matching = items.filter(
       (item) =>
         match(item.client, filters.client) &&
         match(item.project, filters.project) &&
         match(item.category, filters.category) &&
         match(item.discipline, filters.discipline)
     );
-  }, [items, filters]);
+    // Playground videos join the unfiltered gallery only.
+    return hasActiveFilters ? matching : withPlaygroundItems(matching, import.meta.env.BASE_URL);
+  }, [items, filters, hasActiveFilters]);
 
   useEffect(() => {
     hasRestoredRef.current = false;
