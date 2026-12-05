@@ -5,6 +5,7 @@ import MediaCard from "../components/MediaCard";
 import Seo from "../components/Seo";
 import scrollItems from "../data/scroll-items.json";
 import { useHoverProjectTracking } from "../hoverProject";
+import { withPlaygroundItems } from "../playground";
 import { SITE } from "../site";
 import { slugifyProjectName } from "../utils";
 
@@ -120,7 +121,10 @@ export default function Home() {
   }, [itemsPromise]);
   const sourceItems = useMemo(() => {
     if (!loadedItems) return [];
-    return (loadedItems.length ? loadedItems : scrollItems).filter((item) => String(item.class || "").includes("scroll-item"));
+    const sheetItems = (loadedItems.length ? loadedItems : scrollItems).filter((item) =>
+      String(item.class || "").includes("scroll-item")
+    );
+    return withPlaygroundItems(sheetItems, import.meta.env.BASE_URL);
   }, [loadedItems]);
 
   const [visibleCount, setVisibleCount] = useState(INITIAL_BATCH);
@@ -333,6 +337,15 @@ export default function Home() {
               >
                 {mediaType === "text" ? (
                   <div className="home-text-card text-3xl">{item.content}</div>
+                ) : item.href ? (
+                  <Link
+                    to={item.href}
+                    className="home-item-link"
+                    aria-label={`Open ${item.linkLabel}`}
+                    data-project-name={item.linkLabel}
+                  >
+                    {mediaNode}
+                  </Link>
                 ) : projectSlug ? (
                   <Link
                     to={`/project/${projectSlug}`}
