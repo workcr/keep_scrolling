@@ -21,7 +21,29 @@ export const EXPERIMENTS = [
     posterVideo: "experiments/liquid-glass/poster.mp4",
     // Share previews (LinkedIn and others handle JPG best).
     shareImage: "experiments/liquid-glass/poster.jpg",
-    posterAlt: "Merged glass blobs refracting the white Octagrid words Affirmation, Detectably, Mysterious, Affiliations, Goldfishes on black"
+    posterAlt: "Merged glass blobs refracting the white Octagrid words Affirmation, Detectably, Mysterious, Affiliations, Goldfishes on black",
+    // Videos made with the tool, mixed into the home page and gallery feeds
+    // and linked to it: muted MP4 loops, a few MB at most.
+    feed: [
+      {
+        file: "experiments/liquid-glass/feed/liquid-glass-01.mp4",
+        width: 864,
+        height: 1080,
+        alt: "Glass blobs drifting over a black sculpted head wearing orange visor goggles"
+      },
+      {
+        file: "experiments/liquid-glass/feed/liquid-glass-03.mp4",
+        width: 864,
+        height: 1080,
+        alt: "Glass blobs refracting a black and white portrait of a bearded man"
+      },
+      {
+        file: "experiments/liquid-glass/feed/liquid-glass-05.mp4",
+        width: 1080,
+        height: 1080,
+        alt: "Frosted glass blobs blurring black letters and numbers, with a red 3, on white"
+      }
+    ]
   }
 ];
 
@@ -33,4 +55,39 @@ export const PLAYGROUND = {
 
 export function findExperiment(slug) {
   return EXPERIMENTS.find((experiment) => experiment.slug === slug) || null;
+}
+
+// Feed items in the shape the home page and gallery use for sheet rows, with
+// `href` pointing at the experiment instead of a project page. `base` is the
+// site's base path ("/" or "/staging/").
+export function playgroundFeedItems(base = "/") {
+  return EXPERIMENTS.flatMap((experiment) =>
+    (experiment.feed || []).map((video, index) => ({
+      id: `playground-${experiment.slug}-${index + 1}`,
+      class: "scroll-item",
+      "data-media-type": "video",
+      mediaType: "video",
+      src: `${base}${video.file}`,
+      alt: video.alt,
+      "data-width": String(video.width),
+      "data-height": String(video.height),
+      "data-aspect-ratio": `aspect-ratio: ${video.width} / ${video.height};`,
+      href: `/playground/${experiment.slug}`,
+      linkLabel: experiment.title
+    }))
+  );
+}
+
+// Spread the experiment videos through a feed at fixed, evenly spaced
+// positions (the same on every visit), never first.
+export function withPlaygroundItems(items, base = "/") {
+  const extras = playgroundFeedItems(base);
+  if (!items.length || !extras.length) return items;
+  const result = [...items];
+  const spacing = items.length / extras.length;
+  for (let index = extras.length - 1; index >= 0; index -= 1) {
+    const position = Math.max(1, Math.round(spacing * (index + 0.5)));
+    result.splice(Math.min(position, items.length), 0, extras[index]);
+  }
+  return result;
 }

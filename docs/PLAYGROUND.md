@@ -26,6 +26,14 @@ them when the visitor leaves.
 4. `npm test` checks the files exist and nothing loads from another host.
    The build writes its SEO page, sitemap and llms.txt entries.
 
+## Feed videos
+
+An experiment's `feed` list in `src/playground.js` adds videos made with it to the home page and the unfiltered gallery, linked to the experiment. They are spread evenly through the feed, the same on every visit and never first, and do not appear in Projects or Filters. Encode them as short muted loops, at most 1080px and under 4 MB (a test checks). For example, a seamless 12-second boomerang from the first 6 seconds of a 30 fps clip:
+
+```bash
+ffmpeg -i in.mp4 -filter_complex "[0:v]trim=0:6,setpts=PTS-STARTPTS,split[f][r];[r]reverse,trim=start_frame=1:end_frame=179,setpts=PTS-STARTPTS[rv];[f][rv]concat=n=2:v=1[out]" -map "[out]" -an -c:v libx264 -preset slow -crf 24 -pix_fmt yuv420p -g 60 -movflags +faststart out.mp4
+```
+
 ## Surface Refractive Metaballs (`liquid-glass`)
 
 Copied from `workcr/Graphic-Experiments` (`experiments/liquid-glass`,

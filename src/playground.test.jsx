@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import PlaygroundExperimentPage from "./pages/PlaygroundExperimentPage";
 import PlaygroundPage from "./pages/PlaygroundPage";
-import { EXPERIMENTS, findExperiment } from "./playground";
+import { EXPERIMENTS, findExperiment, playgroundFeedItems, withPlaygroundItems } from "./playground";
 
 const publicDir = path.resolve(__dirname, "../public");
 
@@ -34,6 +34,39 @@ describe("playground registry", () => {
       expect(html).not.toMatch(/<link[^>]+rel="(stylesheet|preload)"[^>]+href="(https?:)?\/\//i);
       expect(html).not.toMatch(/<script>(?!\s*<\/script>)|<style/i);
     }
+  });
+
+  it("ships light feed videos with their real sizes", () => {
+    for (const experiment of EXPERIMENTS) {
+      for (const video of experiment.feed || []) {
+        const file = path.join(publicDir, video.file);
+        expect(fs.existsSync(file)).toBe(true);
+        // They play in the home page and gallery feeds.
+        expect(fs.statSync(file).size).toBeLessThan(4 * 1024 * 1024);
+        expect(video.width).toBeGreaterThan(0);
+        expect(video.height).toBeGreaterThan(0);
+        expect(video.alt).toBeTruthy();
+      }
+    }
+  });
+
+  it("spreads feed videos through a feed, linked to their experiment", () => {
+    const sheet = Array.from({ length: 50 }, (_, index) => ({ id: `scroll-item-${index}` }));
+    const mixed = withPlaygroundItems(sheet, "/staging/");
+    const extras = playgroundFeedItems("/staging/");
+    expect(mixed).toHaveLength(sheet.length + extras.length);
+    const positions = mixed.map((item, index) => (item.href ? index : -1)).filter((index) => index >= 0);
+    expect(positions).toHaveLength(extras.length);
+    expect(positions[0]).toBeGreaterThan(0);
+    positions.slice(1).forEach((position, index) => expect(position - positions[index]).toBeGreaterThan(5));
+    // Sheet order is kept around them.
+    expect(mixed.filter((item) => !item.href)).toEqual(sheet);
+    for (const item of extras) {
+      expect(item.href).toBe("/playground/liquid-glass");
+      expect(item.src).toMatch(/^\/staging\/experiments\/liquid-glass\/feed\//);
+      expect(item["data-media-type"]).toBe("video");
+    }
+    expect(withPlaygroundItems([], "/")).toEqual([]);
   });
 
   it("finds experiments by slug", () => {
