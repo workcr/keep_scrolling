@@ -524,7 +524,7 @@ function rebuildBackground() {
   backgroundRevision++;
   backgroundLayer.push();
   backgroundLayer.clear();
-  const mode = backgroundSelect ? backgroundSelect.value() : 'type';
+  const mode = backgroundSelect ? backgroundSelect.value() : 'checker';
   if (mode === 'type') {
     drawAffirmationBackground(backgroundLayer);
   } else {
@@ -1207,6 +1207,8 @@ function createControls() {
   backgroundSelect = createPillSelect(field(backgroundSection, 'Built-in'), 'Built-in background');
   backgroundSelect.option('Typography', 'type');
   backgroundSelect.option('Checkerboard', 'checker');
+  // The checkerboard says "put something here": a hint the backdrop can change.
+  backgroundSelect.selected('checker');
   // Picking a built-in background replaces an uploaded one.
   backgroundSelect.changed(() => {
     if (uploadedTexture) useGeneratedBackground();
