@@ -374,7 +374,8 @@ function renderField(phase, edge) {
   const size = minDimension();
   const baseWidth = Number(thicknessSlider.value()) * size;
   const swell = Number(swellSlider.value());
-  const breathing = 1 + Number(breathingSlider.value()) * 0.2 * Math.sin(phase * Math.PI * 2);
+  const breathingAmount = Number(breathingSlider.value());
+  const breathing = 1 + breathingAmount * 0.2 * Math.sin(phase * Math.PI * 2);
   const organic = Number(organicSlider.value());
   const endSwell = Number(endSwellSlider.value());
   const droplets = Number(dropletSlider.value());
@@ -383,19 +384,25 @@ function renderField(phase, edge) {
 
   strokes.forEach(stroke => {
     const path = strokePath(stroke);
-    // The travelling swell fades out towards both ends: at a tip the wave
-    // has nowhere to travel, so it would only pump the rounded end in place.
-    const fadeLength = Math.min(swellWavelength, path.length / 2);
-    const swellEnvelope = s => fadeLength > 0
-      ? smootherStep(Math.min(s, path.length - s) / fadeLength)
-      : 0;
+    // Each end has a calm zone, three tip widths long, where nothing
+    // moves; past it, swell and light flow fade in over one wavelength. At a
+    // tip a travelling wave has nowhere to go, so it would only pump the
+    // rounded end and flash its highlights in place.
+    const tipRadius = baseWidth * (1 + endSwell * 0.45);
+    const calmLength = Math.min(tipRadius * 3, path.length / 2);
+    const fadeLength = swellWavelength;
+    const motionEnvelope = s => smootherStep((Math.min(s, path.length - s) - calmLength) / fadeLength);
+    const stillWidthAt = (s, pressure) => {
+      const organicWidth = 1 + organic * 0.5 * (noise(stroke.seed + s / (size * 0.09)) * 2 - 1);
+      return Math.max(1.5, baseWidth * organicWidth * (0.45 + pressure * 1.1));
+    };
     const widthAt = (s, pressure) => {
       const organicWidth = 1 + organic * 0.5 * (noise(stroke.seed + s / (size * 0.09)) * 2 - 1);
-      const swellWidth = 1 + swell * 0.45 * swellEnvelope(s) * Math.sin((s / swellWavelength - phase) * Math.PI * 2);
+      const swellWidth = 1 + swell * 0.45 * motionEnvelope(s) * Math.sin((s / swellWavelength - phase) * Math.PI * 2);
       const pressureWidth = 0.45 + pressure * 1.1;
       return Math.max(1.5, baseWidth * organicWidth * swellWidth * pressureWidth * breathing);
     };
-    const lightAt = s => 0.5 + 0.5 * Math.sin((s / lightWavelength - phase) * Math.PI * 2);
+    const lightAt = s => 0.5 + 0.5 * motionEnvelope(s) * Math.sin((s / lightWavelength - phase) * Math.PI * 2);
 
     // A tap, or a very short stroke: a single droplet.
     if (path.length < baseWidth * 0.6) {
@@ -405,16 +412,25 @@ function renderField(phase, edge) {
       return;
     }
 
-    // The stroke body: dots every STAMP_SPACING sigmas along the path.
+    // The stroke body: dots along the path. Their positions come from the
+    // still (unanimated) width at its thinnest point in the loop and are
+    // pinned to both ends, so they never move: the animation only changes
+    // their sizes. Dots that shifted with the swell made the tips pulse.
     const cursor = { index: 0 };
-    let s = 0;
-    while (s <= path.length) {
+    const thinnest = (1 - swell * 0.45) * (1 - breathingAmount * 0.2);
+    const positions = [0];
+    for (let s = 0; s < path.length;) {
+      const sample = samplePath(path, s, cursor);
+      s += Math.max(1, stillWidthAt(s, sample.p) * thinnest / edge * STAMP_SPACING);
+      positions.push(s);
+    }
+    const stretch = path.length / positions[positions.length - 1];
+    positions.forEach(position => {
+      const s = position * stretch;
       const sample = samplePath(path, s, cursor);
       const halfWidth = widthAt(s, sample.p);
-      const sigma = halfWidth / edge;
-      addDot(sample.x, sample.y, sigma, 1, halfWidth, lightAt(s));
-      s += Math.max(1, sigma * STAMP_SPACING);
-    }
+      addDot(sample.x, sample.y, halfWidth / edge, 1, halfWidth, lightAt(s));
+    });
 
     // Swollen, rounded ends, like drops at the tips of a brush line.
     [0, path.length].forEach(endS => {
@@ -425,12 +441,14 @@ function renderField(phase, edge) {
 
     // Droplets slide back and forth along the stroke, pull away from it and
     // merge back in, once per loop.
-    const dropletCount = Math.round(droplets * path.length / (size * 0.12));
+    // They stay out of the calm zones, so they never dent a tip.
+    const dropletSpan = path.length - 2 * (calmLength + size * 0.05 + tipRadius);
+    const dropletCount = dropletSpan > 0 ? Math.round(droplets * dropletSpan / (size * 0.12)) : 0;
     for (let index = 0; index < dropletCount; index++) {
       const random = fractional(Math.sin(stroke.seed * 12.9898 + index * 78.233) * 43758.5453);
       const timing = fractional(random * 7.31);
       const angle = (phase + timing) * Math.PI * 2;
-      const along = Math.min(path.length, Math.max(0, fractional(random + 0.07 * index) * path.length + Math.sin(angle) * size * 0.05));
+      const along = path.length / 2 + (fractional(random + 0.07 * index) - 0.5) * dropletSpan + Math.sin(angle) * size * 0.05;
       const sample = samplePath(path, along, cursor);
       const bodyWidth = widthAt(along, sample.p);
       const side = index % 2 === 0 ? 1 : -1;
