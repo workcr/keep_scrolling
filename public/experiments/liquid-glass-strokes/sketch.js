@@ -383,9 +383,15 @@ function renderField(phase, edge) {
 
   strokes.forEach(stroke => {
     const path = strokePath(stroke);
+    // The travelling swell fades out towards both ends: at a tip the wave
+    // has nowhere to travel, so it would only pump the rounded end in place.
+    const fadeLength = Math.min(swellWavelength, path.length / 2);
+    const swellEnvelope = s => fadeLength > 0
+      ? smootherStep(Math.min(s, path.length - s) / fadeLength)
+      : 0;
     const widthAt = (s, pressure) => {
       const organicWidth = 1 + organic * 0.5 * (noise(stroke.seed + s / (size * 0.09)) * 2 - 1);
-      const swellWidth = 1 + swell * 0.45 * Math.sin((s / swellWavelength - phase) * Math.PI * 2);
+      const swellWidth = 1 + swell * 0.45 * swellEnvelope(s) * Math.sin((s / swellWavelength - phase) * Math.PI * 2);
       const pressureWidth = 0.45 + pressure * 1.1;
       return Math.max(1.5, baseWidth * organicWidth * swellWidth * pressureWidth * breathing);
     };
@@ -462,6 +468,11 @@ function packField() {
   }
   fieldLayer.drawingContext.putImageData(fieldImage, 0, 0);
   widthLayer.drawingContext.putImageData(widthImage, 0, 0);
+}
+
+function smootherStep(value) {
+  const t = Math.min(1, Math.max(0, value));
+  return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
 function fractional(value) {
@@ -1105,34 +1116,14 @@ function createControls() {
   createSpan('Prototype').parent(title).addClass('ks-title-tag');
   createP('Draw with liquid glass. Strokes keep their shape while swells, droplets and light flow along them.').parent(header).addClass('ks-intro');
 
-  // Draw
-  const drawSection = section(panel, 'Draw', { open: true, resettable: true });
-  createP('Drag on the canvas to draw; tap for a droplet. Undo with ⌘Z or Ctrl+Z.').parent(drawSection).addClass('ks-note');
-  thicknessSlider = control(drawSection, 'Thickness', 0.008, 0.07, 0.03, 0.001);
-  organicSlider = control(drawSection, 'Organic width', 0, 1, 0.5, 0.01);
-  endSwellSlider = control(drawSection, 'End swell', 0, 1, 0.5, 0.01);
-  const drawButtons = createDiv().parent(drawSection).addClass('ks-export-buttons');
-  textButton(drawButtons, 'Undo', undoStroke);
-  textButton(drawButtons, 'Clear', clearStrokes);
-  textButton(drawButtons, 'Example', () => { clearStrokes(); addExampleDrawing(); updateDrawHint(); });
-
-  // Motion
-  const motionSection = section(panel, 'Motion', { open: true, resettable: true });
-  swellSlider = control(motionSection, 'Flowing swell', 0, 1, 0.5, 0.01);
-  breathingSlider = control(motionSection, 'Breathing', 0, 1, 0, 0.01);
-  dropletSlider = control(motionSection, 'Droplets', 0, 1, 0.35, 0.01);
-  lightFlowSlider = control(motionSection, 'Light flow', 0, 1, 0.4, 0.01);
-  loopSlider = control(motionSection, 'Loop length (s)', 2, 12, 6, 0.5, () => { loopStartMillis = millis(); });
-
-  // Glass: the same parameters and ranges as Surface Refractive Metaballs.
-  const glassSection = section(panel, 'Glass', { resettable: true, open: true });
-  depthSlider = control(glassSection, 'Lens height', 0.18, 0.78, 0.48, 0.01);
-  mergeSlider = control(glassSection, 'Merge distance', 0.04, 0.26, 0.19, 0.005);
-  iorSlider = control(glassSection, 'Index of refraction', 1.02, 1.65, 1.38, 0.01);
-  dispersionSlider = control(glassSection, 'Chromatic dispersion', 0, 0.045, 0.012, 0.001);
-  absorptionSlider = control(glassSection, 'Thickness absorption', 0, 3, 0.25, 0.05);
-  roughnessSlider = control(glassSection, 'Highlight roughness', 0, 1, 0.24, 0.01);
-  frostSlider = control(glassSection, 'Frost', 0, 1, 0, 0.01);
+  // Canvas
+  const canvasSection = section(panel, 'Canvas', {
+    detail: sectionHeader => { canvasSizeLabel = createSpan('1080 × 1080').parent(sectionHeader).addClass('ks-section-detail'); }
+  });
+  canvasPresetSelect = createPillSelect(field(canvasSection, 'Format'), 'Canvas format');
+  CANVAS_PRESETS.forEach(preset => canvasPresetSelect.option(preset[0], preset[1] + 'x' + preset[2]));
+  canvasPresetSelect.selected('1080x1080');
+  canvasPresetSelect.changed(applyCanvasPreset);
 
   // Background
   const backgroundSection = section(panel, 'Background');
@@ -1163,14 +1154,34 @@ function createControls() {
   backgroundStatus.attribute('role', 'status');
   backgroundStatus.attribute('aria-live', 'polite');
 
-  // Canvas
-  const canvasSection = section(panel, 'Canvas', {
-    detail: sectionHeader => { canvasSizeLabel = createSpan('1080 × 1080').parent(sectionHeader).addClass('ks-section-detail'); }
-  });
-  canvasPresetSelect = createPillSelect(field(canvasSection, 'Format'), 'Canvas format');
-  CANVAS_PRESETS.forEach(preset => canvasPresetSelect.option(preset[0], preset[1] + 'x' + preset[2]));
-  canvasPresetSelect.selected('1080x1080');
-  canvasPresetSelect.changed(applyCanvasPreset);
+  // Draw
+  const drawSection = section(panel, 'Draw', { open: true, resettable: true });
+  createP('Drag on the canvas to draw; tap for a droplet. Undo with ⌘Z or Ctrl+Z.').parent(drawSection).addClass('ks-note');
+  thicknessSlider = control(drawSection, 'Thickness', 0.008, 0.07, 0.03, 0.001);
+  organicSlider = control(drawSection, 'Organic width', 0, 1, 0.5, 0.01);
+  endSwellSlider = control(drawSection, 'End swell', 0, 1, 0.5, 0.01);
+  const drawButtons = createDiv().parent(drawSection).addClass('ks-export-buttons');
+  textButton(drawButtons, 'Undo', undoStroke);
+  textButton(drawButtons, 'Clear', clearStrokes);
+  textButton(drawButtons, 'Example', () => { clearStrokes(); addExampleDrawing(); updateDrawHint(); });
+
+  // Motion
+  const motionSection = section(panel, 'Motion', { resettable: true });
+  swellSlider = control(motionSection, 'Flowing swell', 0, 1, 0.5, 0.01);
+  breathingSlider = control(motionSection, 'Breathing', 0, 1, 0, 0.01);
+  dropletSlider = control(motionSection, 'Droplets', 0, 1, 0.35, 0.01);
+  lightFlowSlider = control(motionSection, 'Light flow', 0, 1, 0.4, 0.01);
+  loopSlider = control(motionSection, 'Loop length (s)', 2, 12, 6, 0.5, () => { loopStartMillis = millis(); });
+
+  // Glass: the same parameters and ranges as Surface Refractive Metaballs.
+  const glassSection = section(panel, 'Glass', { resettable: true, open: true });
+  depthSlider = control(glassSection, 'Lens height', 0.18, 0.78, 0.48, 0.01);
+  mergeSlider = control(glassSection, 'Merge distance', 0.04, 0.26, 0.19, 0.005);
+  iorSlider = control(glassSection, 'Index of refraction', 1.02, 1.65, 1.38, 0.01);
+  dispersionSlider = control(glassSection, 'Chromatic dispersion', 0, 0.045, 0.012, 0.001);
+  absorptionSlider = control(glassSection, 'Thickness absorption', 0, 3, 0.25, 0.05);
+  roughnessSlider = control(glassSection, 'Highlight roughness', 0, 1, 0.24, 0.01);
+  frostSlider = control(glassSection, 'Frost', 0, 1, 0, 0.01);
 
   const exportSection = section(panel, 'Export');
   createP('PNG, MP4 and GIF export come after the prototype, with seamless loops.').parent(exportSection).addClass('ks-note');
