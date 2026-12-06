@@ -7,6 +7,19 @@
 // docs/PLAYGROUND.md) and add an entry here. The newest goes first.
 export const EXPERIMENTS = [
   {
+    slug: "liquid-glass-strokes",
+    title: "Liquid Glass Strokes",
+    year: "2026",
+    summary: "Draw with liquid glass that swells, drips and catches the light.",
+    description:
+      "A drawing prototype: every line you draw becomes a tube of liquid glass. It keeps its shape while swells, droplets and light flow along it, and strokes that cross melt into each other.",
+    tags: ["WebGL", "p5.js", "Shader", "Drawing"],
+    src: "experiments/liquid-glass-strokes/index.html",
+    poster: "experiments/liquid-glass-strokes/poster.webp",
+    shareImage: "experiments/liquid-glass-strokes/poster.jpg",
+    posterAlt: "Looping lines of liquid glass with swollen ends and droplets, refracting the white Octagrid words Affirmation, Detectably, Mysterious on black"
+  },
+  {
     slug: "liquid-glass",
     title: "Surface Refractive Metaballs",
     year: "2026",

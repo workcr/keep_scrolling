@@ -1,0 +1,35 @@
+/* Liquid Glass Strokes: additions to ../liquid-glass/tool.css. */
+
+/* Drawing surface: no scrolling or zooming while drawing on touch screens. */
+.ks-stage canvas {
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Shown over an empty canvas. */
+.ks-draw-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+  transition: opacity 0.3s var(--ks-ease);
+}
+
+.ks-draw-hint.is-hidden { opacity: 0; }
+
+.ks-draw-hint.is-on-light { color: rgba(0, 0, 0, 0.5); }
+
+.ks-title-tag {
+  margin-left: 8px;
+  color: var(--ks-muted);
+}
+
+.ks-note {
+  margin: 4px 0 12px;
+  color: var(--ks-muted);
+}
