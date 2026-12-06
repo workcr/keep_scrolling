@@ -2,13 +2,16 @@
 // Draw lines; each becomes a body of liquid glass that keeps the drawing's
 // shape while swells, droplets and light move along it.
 //
-// How it renders: every frame, each stroke is stamped as soft Gaussian dots
-// along its path into a small field canvas (additive, so crossing strokes
-// blend like metaballs). The glass shader reads that field as a height map
-// (edge, slope, thickness) and refracts and lights the background through
-// it. Animation only changes the stamps' sizes and the droplets' positions,
-// so the drawing itself never moves. Everything repeats exactly once per
-// loop, so recordings can loop seamlessly.
+// How it renders: every frame, each stroke is laid down as soft Gaussian
+// dots along its path into a floating-point field (summed, so crossing
+// strokes melt together like metaballs). The field is packed at 16 bits into
+// two small canvases: the field itself, and the local stroke width. The
+// shader rebuilds the glass surface from them (a flattened round tube, like
+// the metaballs' flattened spheres) and shades it with the same model as
+// Surface Refractive Metaballs: same camera, refraction in and out through
+// two surfaces, dispersion, absorption, Fresnel reflection, highlights and
+// frost. Animation only changes widths and droplet positions, so the drawing
+// never moves, and everything repeats once per loop.
 
 const CANVAS_PRESETS = [
   ['Instagram / Facebook square — 1080 × 1080', 1080, 1080],
@@ -19,20 +22,14 @@ const CANVAS_PRESETS = [
   ['X feed / 16:9 — 1600 × 900', 1600, 900],
   ['Pinterest standard pin — 1000 × 1500', 1000, 1500]
 ];
+const MAX_UPLOAD_EDGE = 4096;
 
-const FIELD_MAX_EDGE = 720;      // field canvas resolution (long edge)
-const SPRITE_SIZE = 96;          // Gaussian stamp texture, sigma = size / 8
-const LIGHT_LEVELS = 16;         // stamp variants carrying the light-flow phase
-const STROKE_PEAK = 0.2;         // field added by one stroke stamp at its centre
-const DROP_PEAK = 0.6;           // droplets and end caps stand alone, so stronger
-const THRESHOLD = 0.2;           // field value at the glass edge
-const STAMP_SPACING = 0.9;       // stamp distance in sigmas (smooth below ~1.5)
-// Field on a stroke's centre line: STROKE_PEAK * sqrt(2π) / STAMP_SPACING.
-const CENTER_FIELD = STROKE_PEAK * Math.sqrt(2 * Math.PI) / STAMP_SPACING;
-// Edge distance from the centre line in sigmas, so a stroke of half-width w
-// uses sigma = w / STROKE_EDGE.
-const STROKE_EDGE = Math.sqrt(2 * Math.log(CENTER_FIELD / THRESHOLD));
-const DROP_EDGE = Math.sqrt(2 * Math.log(DROP_PEAK / THRESHOLD));
+const FIELD_MAX_EDGE = 640;      // field resolution (long edge)
+const STAMP_SPACING = 1.25;      // dot spacing along a stroke, in sigmas
+const STAMP_REACH = 3.5;         // dots are cut off this many sigmas out
+// Field on a stroke's centre line for dots of strength 1.
+const CENTER_FIELD = Math.sqrt(2 * Math.PI) / STAMP_SPACING;
+const FIELD_RANGE = CENTER_FIELD * 4;   // packing range of the field
 
 const VERT = `
 precision highp float;
@@ -51,111 +48,183 @@ const FRAG = `
 precision highp float;
 varying vec2 vTexCoord;
 uniform sampler2D uField;
+uniform sampler2D uWidth;
 uniform sampler2D uBackground;
+uniform sampler2D uFrostBackground;
 uniform vec2 uResolution;
+uniform vec2 uBackgroundSize;
 uniform vec2 uFieldTexel;
+uniform float uFieldRange;
+uniform float uWidthRange;
 uniform float uThreshold;
-uniform float uCenter;
-uniform float uLens;
-uniform float uRefraction;
+uniform float uLogRatio;
+uniform float uIOR;
 uniform float uDispersion;
-uniform float uHighlight;
 uniform float uAbsorption;
+uniform float uRoughness;
+uniform float uFrost;
+uniform float uDepth;
 uniform float uLightFlow;
 
-const vec3 KEY_LIGHT = vec3(-0.45, 0.65, 0.62);
+// The metaballs' camera: the canvas spans 2 * SCENE_SCALE scene units
+// vertically at the z = 0 plane.
+const float SCENE_SCALE = 3.15 / 2.45;
 
-float fieldAt(vec2 uv) {
-  return texture2D(uField, uv).r;
+float unpack16(vec2 bytes) {
+  return (bytes.x * 65280.0 + bytes.y * 255.0) / 65535.0;
 }
 
-// Rounded profile: steep at the edge, flat on the centre line, higher where
-// strokes overlap.
-float heightAt(vec2 uv) {
-  float x = (fieldAt(uv) - uThreshold) / (uCenter - uThreshold);
-  return sqrt(clamp(x, 0.0, 2.4));
+float fieldAt(vec2 uv) {
+  return unpack16(texture2D(uField, uv).rg) * uFieldRange;
+}
+
+// Height of the glass top above the background, in scene units. A single
+// stroke's cross-section is a half ellipse (a flattened round tube); where
+// strokes meet the field adds up and the glass swells a little.
+float topAt(vec2 uv) {
+  float field = fieldAt(uv);
+  if (field <= uThreshold) return 0.0;
+  float shape = log(field / uThreshold) / uLogRatio;
+  float halfWidth = unpack16(texture2D(uWidth, uv).rg) * uWidthRange * (2.0 * SCENE_SCALE / uResolution.y);
+  float sizeDepth = mix(0.78, 1.22, smoothstep(0.12, 0.32, halfWidth));
+  float depthRatio = clamp(uDepth * sizeDepth, 0.12, 0.85);
+  return halfWidth * depthRatio * sqrt(min(shape, 1.8));
+}
+
+vec2 coverUV(vec2 uv) {
+  float canvasAspect = uResolution.x / uResolution.y;
+  float textureAspect = uBackgroundSize.x / max(uBackgroundSize.y, 1.0);
+  vec2 scale = vec2(1.0);
+  if (textureAspect > canvasAspect) scale.x = canvasAspect / textureAspect;
+  else scale.y = textureAspect / canvasAspect;
+  return (uv - 0.5) * scale + 0.5;
 }
 
 vec3 backgroundAt(vec2 uv) {
-  return texture2D(uBackground, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
+  return texture2D(uBackground, coverUV(clamp(uv, vec2(0.001), vec2(0.999)))).rgb;
 }
 
-// A small studio: a soft key box top left, a strip light right, dim surround.
-vec3 environment(vec3 direction) {
-  float softbox = smoothstep(0.8, 0.97, dot(direction, normalize(KEY_LIGHT)));
-  float strip = smoothstep(0.9, 0.985, dot(direction, normalize(vec3(0.78, -0.3, 0.55)))) * 0.55;
-  float surround = 0.04 + 0.1 * clamp(direction.y * 0.5 + 0.5, 0.0, 1.0);
-  float horizon = pow(1.0 - abs(direction.z), 6.0) * (0.55 + 0.45 * clamp(direction.y + 0.6, 0.0, 1.0));
-  return vec3(surround + softbox + strip + horizon);
+vec3 frostedBackgroundAt(vec2 uv) {
+  return texture2D(uFrostBackground, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
+}
+
+vec2 refractedBackgroundUV(vec2 uv, vec3 cameraRight, vec3 cameraUp, vec3 originalRay, vec3 exitRay, vec3 entryPoint, vec3 exitPoint) {
+  vec3 directionChange = exitRay - originalRay;
+  vec3 volumeTravel = exitPoint - entryPoint;
+  vec2 angularOffset = vec2(dot(directionChange, cameraRight), dot(directionChange, cameraUp));
+  vec2 volumeOffset = vec2(dot(volumeTravel, cameraRight), dot(volumeTravel, cameraUp));
+  return uv + angularOffset * 0.22 + volumeOffset * 0.12;
+}
+
+vec3 exitRefraction(vec3 incident, vec3 entryNormal, vec3 exitNormal, float ior) {
+  vec3 insideRay = refract(incident, entryNormal, 1.0 / ior);
+  vec3 outsideRay = refract(insideRay, -exitNormal, ior);
+  if (dot(outsideRay, outsideRay) < 0.0001) outsideRay = reflect(insideRay, -exitNormal);
+  return normalize(outsideRay);
+}
+
+// Outward normal of the glass top, in scene coordinates. Scene x runs
+// against canvas x (the camera's right vector is -x); scene y runs with uv.y.
+vec3 topNormal(vec2 uv, vec2 scenePerUV) {
+  vec2 dx = vec2(uFieldTexel.x, 0.0);
+  vec2 dy = vec2(0.0, uFieldTexel.y);
+  float slopeX = (topAt(uv + dx) - topAt(uv - dx)) / (2.0 * uFieldTexel.x * scenePerUV.x);
+  float slopeY = (topAt(uv + dy) - topAt(uv - dy)) / (2.0 * uFieldTexel.y * scenePerUV.y);
+  return normalize(vec3(-slopeX, -slopeY, 1.0));
 }
 
 void main() {
   vec2 uv = vTexCoord;
-  vec4 field = texture2D(uField, uv);
   vec3 background = backgroundAt(uv);
 
-  // Edge: distance to the threshold in screen pixels, for antialiasing.
+  // Edge coverage from the field's distance to the threshold, in pixels.
+  float field = fieldAt(uv);
   vec2 dx = vec2(uFieldTexel.x, 0.0);
   vec2 dy = vec2(0.0, uFieldTexel.y);
   vec2 fieldSlope = vec2(fieldAt(uv + dx) - fieldAt(uv - dx), fieldAt(uv + dy) - fieldAt(uv - dy)) * 0.5;
-  float texelsPerPixel = 1.0 / (uFieldTexel.x * uResolution.x);
-  float edgeDistance = (field.r - uThreshold) / max(length(fieldSlope), 1e-5) / texelsPerPixel;
+  float pixelsPerTexel = uFieldTexel.x * uResolution.x;
+  float edgeDistance = (field - uThreshold) / max(length(fieldSlope), 1e-6) * pixelsPerTexel;
   float coverage = clamp(edgeDistance + 0.5, 0.0, 1.0);
   if (coverage <= 0.0) {
     gl_FragColor = vec4(background, 1.0);
     return;
   }
 
-  // Surface normal from the height map, measured over a small disc so the
-  // field's 8-bit steps don't show as grain (screen y points up for lighting).
-  vec2 heightSlope = vec2(0.0);
-  for (int ring = 1; ring <= 2; ring++) {
-    vec2 step = uFieldTexel * (float(ring) * 1.25);
-    float weight = 1.0 / (float(ring) * 2.5);
-    heightSlope.x += (heightAt(uv + vec2(step.x, 0.0)) - heightAt(uv - vec2(step.x, 0.0))) * weight;
-    heightSlope.y += (heightAt(uv + vec2(0.0, step.y)) - heightAt(uv - vec2(0.0, step.y))) * weight;
-    vec2 diagonal = step * 0.7071;
-    float a = heightAt(uv + diagonal) - heightAt(uv - diagonal);
-    float b = heightAt(uv + vec2(diagonal.x, -diagonal.y)) - heightAt(uv + vec2(-diagonal.x, diagonal.y));
-    heightSlope += vec2(a + b, a - b) * 0.7071 * weight * 0.5;
-  }
-  heightSlope /= 1.5 * 1.5;
-  vec3 normal = normalize(vec3(-heightSlope.x * uLens, heightSlope.y * uLens, 1.0));
-  float thickness = heightAt(uv);
+  vec2 centered = (uv * 2.0 - 1.0) * vec2(uResolution.x / uResolution.y, 1.0);
+  vec3 rayOrigin = vec3(0.0, 0.12, 3.15);
+  vec3 forward = normalize(vec3(0.0) - rayOrigin);
+  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), forward));
+  vec3 up = cross(forward, right);
+  vec3 rayDirection = normalize(centered.x * right + centered.y * up + 2.45 * forward);
+  vec2 scenePerUV = vec2(-2.0 * SCENE_SCALE * uResolution.x / uResolution.y, 2.0 * SCENE_SCALE);
 
-  // Refraction: the background seen through the glass, bent by the slope,
-  // split slightly per channel.
-  vec2 bend = vec2(normal.x, -normal.y) * -uRefraction * (0.35 + 0.65 * min(thickness, 1.4));
-  vec3 transmitted = vec3(
-    backgroundAt(uv + bend * (1.0 - uDispersion)).r,
-    backgroundAt(uv + bend).g,
-    backgroundAt(uv + bend * (1.0 + uDispersion)).b);
-  transmitted *= exp(-vec3(0.85, 0.92, 1.0) * uAbsorption * thickness);
+  // Entry on the glass top, above where this pixel's ray meets the backdrop.
+  vec3 floorPoint = rayOrigin + rayDirection * (-rayOrigin.z / rayDirection.z);
+  float top = topAt(uv);
+  vec3 entryPoint = vec3(floorPoint.xy, top);
+  vec3 entryNormal = topNormal(uv, scenePerUV);
 
-  // Light flow: the field's green channel carries a phase along each stroke.
-  float flow = clamp(field.g / max(field.r, 0.004), 0.0, 1.0);
+  // Through the body to the mirrored underside (the metaballs' lower half).
+  vec3 insideRay = refract(rayDirection, entryNormal, 1.0 / uIOR);
+  if (dot(insideRay, insideRay) < 0.0001) insideRay = reflect(rayDirection, entryNormal);
+  float thickness = 2.0 * top / max(-insideRay.z, 0.25);
+  vec3 exitPoint = entryPoint + insideRay * thickness;
+  vec2 exitUV = uv + (exitPoint.xy - entryPoint.xy) / scenePerUV;
+  vec3 exitTop = topNormal(exitUV, scenePerUV);
+  vec3 exitNormal = topAt(exitUV) > 0.0 ? vec3(exitTop.xy, -exitTop.z) : vec3(entryNormal.xy, -entryNormal.z);
+
+  float redIOR = max(1.001, uIOR - uDispersion);
+  vec3 redRay = exitRefraction(rayDirection, entryNormal, exitNormal, redIOR);
+  vec3 greenRay = exitRefraction(rayDirection, entryNormal, exitNormal, uIOR);
+  vec3 blueRay = exitRefraction(rayDirection, entryNormal, exitNormal, uIOR + uDispersion);
+  vec2 redUV = refractedBackgroundUV(uv, right, up, rayDirection, redRay, entryPoint, exitPoint);
+  vec2 greenUV = refractedBackgroundUV(uv, right, up, rayDirection, greenRay, entryPoint, exitPoint);
+  vec2 blueUV = refractedBackgroundUV(uv, right, up, rayDirection, blueRay, entryPoint, exitPoint);
+  vec3 transmitted = vec3(backgroundAt(redUV).r, backgroundAt(greenUV).g, backgroundAt(blueUV).b);
+  float pathLength = clamp(thickness, 0.0, 3.0);
+  float frostAmount = smoothstep(0.0, 1.0, uFrost);
+  if (uFrost > 0.0) transmitted = vec3(
+    frostedBackgroundAt(redUV).r,
+    frostedBackgroundAt(greenUV).g,
+    frostedBackgroundAt(blueUV).b);
+  transmitted *= exp(-vec3(0.78, 0.88, 1.0) * uAbsorption * pathLength);
+
+  // Light flow: the field's blue channel carries a phase along each stroke.
+  float flow = texture2D(uField, uv).b;
   float lightAmount = mix(1.0, 0.2 + 1.6 * flow, uLightFlow);
 
-  float facing = clamp(normal.z, 0.0, 1.0);
-  float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 4.0);
-  vec3 reflected = environment(reflect(vec3(0.0, 0.0, -1.0), normal)) * lightAmount;
-  vec3 halfVector = normalize(normalize(KEY_LIGHT) + vec3(0.0, 0.0, 1.0));
-  float specular = pow(max(dot(normal, halfVector), 0.0), 140.0) * lightAmount;
-  float rim = pow(1.0 - facing, 3.0);
-
-  vec3 glass = mix(transmitted, reflected, clamp(fresnel * uHighlight, 0.0, 0.95));
-  glass += vec3(specular) * 1.2 * uHighlight;
-  glass += vec3(0.85, 0.9, 1.0) * rim * 0.45 * uHighlight * mix(1.0, lightAmount, 0.5);
+  vec3 viewDirection = normalize(-rayDirection);
+  vec3 lightDirection = normalize(vec3(-0.55, 0.78, 0.62));
+  vec3 halfVector = normalize(lightDirection + viewDirection);
+  float normalView = clamp(dot(entryNormal, viewDirection), 0.0, 1.0);
+  float f0 = pow((uIOR - 1.0) / (uIOR + 1.0), 2.0);
+  float fresnel = f0 + (1.0 - f0) * pow(1.0 - normalView, 5.0);
+  float materialRoughness = clamp(mix(uRoughness, 1.0, frostAmount * 0.82), 0.0, 1.0);
+  float specular = pow(max(dot(entryNormal, halfVector), 0.0), mix(180.0, 18.0, materialRoughness));
+  float broadHighlight = pow(max(dot(entryNormal, halfVector), 0.0), mix(28.0, 5.0, materialRoughness));
+  float rim = pow(1.0 - normalView, 2.4);
+  vec3 reflectedRay = reflect(rayDirection, entryNormal);
+  vec2 reflectionOffset = vec2(dot(reflectedRay, right), dot(reflectedRay, up)) * 0.08;
+  vec3 reflected = backgroundAt(uv + reflectionOffset);
+  if (uFrost > 0.0) reflected = frostedBackgroundAt(uv + reflectionOffset);
+  vec3 glass = mix(transmitted, reflected, clamp(fresnel, 0.0, 0.92));
+  glass += vec3(1.0, 1.02, 1.06) * specular * mix(0.35, 1.5, fresnel) * mix(1.0, 0.48, frostAmount) * lightAmount;
+  glass += vec3(0.55, 0.72, 0.95) * broadHighlight * fresnel * mix(0.26, 0.52, frostAmount) * lightAmount;
+  glass += vec3(0.7, 0.82, 1.0) * rim * fresnel * 0.34 * lightAmount;
   gl_FragColor = vec4(mix(background, glass, coverage), 1.0);
 }
 `;
 
-let canvasRenderer, glassShader, backgroundLayer, fieldLayer;
-let strokeSprites = [], dropSprite;
+let canvasRenderer, glassShader, backgroundLayer, fieldLayer, widthLayer;
+let uploadedTexture = null, uploadedVideo = null;
+let frostLayer, frostInputLayer, frostCache = null, backgroundRevision = 0;
+let fieldSum, widthSum, lightSum, fieldImage, widthImage, rowWeights, columnWeights;
 let strokes = [], activeStroke = null;
-let thicknessSlider, swellSlider, breathingSlider, dropletSlider, lightFlowSlider, loopSlider;
-let organicSlider, endSwellSlider, lensSlider, refractionSlider, dispersionSlider, highlightSlider, absorptionSlider;
+let thicknessSlider, organicSlider, endSwellSlider;
+let swellSlider, breathingSlider, dropletSlider, lightFlowSlider, loopSlider;
+let depthSlider, mergeSlider, iorSlider, dispersionSlider, absorptionSlider, roughnessSlider, frostSlider;
 let backgroundSelect, canvasPresetSelect, canvasSizeLabel, drawHint;
+let uploadName, uploadRemoveButton, backgroundFileInput, backgroundStatus;
 let loopStartMillis = 0;
 
 function setup() {
@@ -168,7 +237,6 @@ function setup() {
   noStroke();
   noiseSeed(7);
   glassShader = createShader(VERT, FRAG);
-  createSprites();
   createLayers();
   createControls();
   rebuildBackground();
@@ -179,21 +247,42 @@ function setup() {
 function draw() {
   const loopSeconds = Number(loopSlider.value());
   const phase = ((millis() - loopStartMillis) / 1000 / loopSeconds) % 1;
-  renderField(phase);
+  const edge = mergeEdge();
+  renderField(phase, edge);
+  const backgroundSource = uploadedTexture || backgroundLayer;
+  const frostTexture = prepareFrostTexture(backgroundSource);
   shader(glassShader);
   glassShader.setUniform('uField', fieldLayer);
-  glassShader.setUniform('uBackground', backgroundLayer);
+  glassShader.setUniform('uWidth', widthLayer);
+  glassShader.setUniform('uBackground', backgroundSource);
+  glassShader.setUniform('uFrostBackground', frostTexture);
   glassShader.setUniform('uResolution', [width, height]);
+  glassShader.setUniform('uBackgroundSize', textureDimensions(backgroundSource));
   glassShader.setUniform('uFieldTexel', [1 / fieldLayer.width, 1 / fieldLayer.height]);
-  glassShader.setUniform('uThreshold', THRESHOLD);
-  glassShader.setUniform('uCenter', CENTER_FIELD);
-  glassShader.setUniform('uLens', 4 + Number(lensSlider.value()) * 28);
-  glassShader.setUniform('uRefraction', Number(refractionSlider.value()));
+  glassShader.setUniform('uFieldRange', FIELD_RANGE);
+  glassShader.setUniform('uWidthRange', widthRange());
+  glassShader.setUniform('uThreshold', CENTER_FIELD * Math.exp(-edge * edge / 2));
+  glassShader.setUniform('uLogRatio', edge * edge / 2);
+  glassShader.setUniform('uIOR', Number(iorSlider.value()));
   glassShader.setUniform('uDispersion', Number(dispersionSlider.value()));
-  glassShader.setUniform('uHighlight', Number(highlightSlider.value()));
   glassShader.setUniform('uAbsorption', Number(absorptionSlider.value()));
+  glassShader.setUniform('uRoughness', Number(roughnessSlider.value()));
+  glassShader.setUniform('uFrost', Number(frostSlider.value()));
+  glassShader.setUniform('uDepth', Number(depthSlider.value()));
   glassShader.setUniform('uLightFlow', Number(lightFlowSlider.value()));
   rect(-width / 2, -height / 2, width, height);
+}
+
+// Merge distance sets how far each stroke's soft field reaches past its
+// visible edge, in sigmas: a short reach keeps strokes apart, a long one
+// lets nearby strokes bridge and melt together.
+function mergeEdge() {
+  const merge = Number(mergeSlider.value());
+  return 2.4 - (merge - 0.04) / (0.26 - 0.04) * 1.3;
+}
+
+function widthRange() {
+  return minDimension() * 0.5;
 }
 
 // ---------------------------------------------------------------------------
@@ -212,12 +301,23 @@ function fitCanvasPreview() {
 }
 
 function createLayers() {
-  if (backgroundLayer) backgroundLayer.remove();
-  if (fieldLayer) fieldLayer.remove();
+  [backgroundLayer, fieldLayer, widthLayer].forEach(layer => layer && layer.remove());
   backgroundLayer = createGraphics(width, height);
   const fieldScale = Math.min(1, FIELD_MAX_EDGE / Math.max(width, height));
-  fieldLayer = createGraphics(Math.max(2, Math.round(width * fieldScale)), Math.max(2, Math.round(height * fieldScale)));
+  const fieldWidth = Math.max(2, Math.round(width * fieldScale));
+  const fieldHeight = Math.max(2, Math.round(height * fieldScale));
+  fieldLayer = createGraphics(fieldWidth, fieldHeight);
+  widthLayer = createGraphics(fieldWidth, fieldHeight);
   fieldLayer.pixelDensity(1);
+  widthLayer.pixelDensity(1);
+  const count = fieldWidth * fieldHeight;
+  fieldSum = new Float32Array(count);
+  widthSum = new Float32Array(count);
+  lightSum = new Float32Array(count);
+  fieldImage = fieldLayer.drawingContext.createImageData(fieldWidth, fieldHeight);
+  widthImage = widthLayer.drawingContext.createImageData(fieldWidth, fieldHeight);
+  rowWeights = new Float32Array(Math.max(fieldWidth, fieldHeight) + 2);
+  columnWeights = new Float32Array(Math.max(fieldWidth, fieldHeight) + 2);
 }
 
 function applyCanvasPreset() {
@@ -225,8 +325,147 @@ function applyCanvasPreset() {
   resizeCanvas(dimensions[0], dimensions[1]);
   fitCanvasPreview();
   createLayers();
+  frostCache = null;
   canvasSizeLabel.html(dimensions[0] + ' × ' + dimensions[1]);
   rebuildBackground();
+}
+
+// ---------------------------------------------------------------------------
+// Field. Sums are kept in floating point, so the surface the shader derives
+// from them is smooth; 8-bit sums made the highlights shimmer.
+
+// One Gaussian dot at canvas position (x, y) with the given sigma (canvas
+// pixels), strength, stroke half-width and light level.
+function addDot(x, y, sigma, strength, halfWidth, light) {
+  const fieldWidth = fieldLayer.width, fieldHeight = fieldLayer.height;
+  const scale = fieldWidth / width;
+  const centerX = x * scale, centerY = y * scale;
+  const fieldSigma = Math.max(0.35, sigma * scale);
+  const reach = fieldSigma * STAMP_REACH;
+  const left = Math.max(0, Math.floor(centerX - reach)), right = Math.min(fieldWidth - 1, Math.ceil(centerX + reach));
+  const topRow = Math.max(0, Math.floor(centerY - reach)), bottomRow = Math.min(fieldHeight - 1, Math.ceil(centerY + reach));
+  if (left > right || topRow > bottomRow) return;
+  const falloff = -1 / (2 * fieldSigma * fieldSigma);
+  for (let column = left; column <= right; column++) {
+    const distance = column + 0.5 - centerX;
+    columnWeights[column - left] = Math.exp(distance * distance * falloff);
+  }
+  for (let row = topRow; row <= bottomRow; row++) {
+    const distance = row + 0.5 - centerY;
+    rowWeights[row - topRow] = strength * Math.exp(distance * distance * falloff);
+  }
+  for (let row = topRow; row <= bottomRow; row++) {
+    const rowWeight = rowWeights[row - topRow];
+    if (rowWeight < 1e-5) continue;
+    let index = row * fieldWidth + left;
+    for (let column = left; column <= right; column++, index++) {
+      const value = rowWeight * columnWeights[column - left];
+      fieldSum[index] += value;
+      widthSum[index] += value * halfWidth;
+      lightSum[index] += value * light;
+    }
+  }
+}
+
+function renderField(phase, edge) {
+  fieldSum.fill(0);
+  widthSum.fill(0);
+  lightSum.fill(0);
+  const size = minDimension();
+  const baseWidth = Number(thicknessSlider.value()) * size;
+  const swell = Number(swellSlider.value());
+  const breathing = 1 + Number(breathingSlider.value()) * 0.2 * Math.sin(phase * Math.PI * 2);
+  const organic = Number(organicSlider.value());
+  const endSwell = Number(endSwellSlider.value());
+  const droplets = Number(dropletSlider.value());
+  const swellWavelength = size * 0.2;
+  const lightWavelength = size * 0.35;
+
+  strokes.forEach(stroke => {
+    const path = strokePath(stroke);
+    const widthAt = (s, pressure) => {
+      const organicWidth = 1 + organic * 0.5 * (noise(stroke.seed + s / (size * 0.09)) * 2 - 1);
+      const swellWidth = 1 + swell * 0.45 * Math.sin((s / swellWavelength - phase) * Math.PI * 2);
+      const pressureWidth = 0.45 + pressure * 1.1;
+      return Math.max(1.5, baseWidth * organicWidth * swellWidth * pressureWidth * breathing);
+    };
+    const lightAt = s => 0.5 + 0.5 * Math.sin((s / lightWavelength - phase) * Math.PI * 2);
+
+    // A tap, or a very short stroke: a single droplet.
+    if (path.length < baseWidth * 0.6) {
+      const point = path.points[0];
+      const radius = baseWidth * (1 + endSwell * 0.4) * breathing * (1 + swell * 0.15 * Math.sin(phase * Math.PI * 2));
+      addDot(point.x, point.y, radius / edge, CENTER_FIELD, radius, 0.5);
+      return;
+    }
+
+    // The stroke body: dots every STAMP_SPACING sigmas along the path.
+    const cursor = { index: 0 };
+    let s = 0;
+    while (s <= path.length) {
+      const sample = samplePath(path, s, cursor);
+      const halfWidth = widthAt(s, sample.p);
+      const sigma = halfWidth / edge;
+      addDot(sample.x, sample.y, sigma, 1, halfWidth, lightAt(s));
+      s += Math.max(1, sigma * STAMP_SPACING);
+    }
+
+    // Swollen, rounded ends, like drops at the tips of a brush line.
+    [0, path.length].forEach(endS => {
+      const sample = samplePath(path, endS, cursor);
+      const radius = widthAt(endS, sample.p) * (1 + endSwell * 0.45);
+      addDot(sample.x, sample.y, radius / edge, CENTER_FIELD * 0.9, radius, lightAt(endS));
+    });
+
+    // Droplets slide back and forth along the stroke, pull away from it and
+    // merge back in, once per loop.
+    const dropletCount = Math.round(droplets * path.length / (size * 0.12));
+    for (let index = 0; index < dropletCount; index++) {
+      const random = fractional(Math.sin(stroke.seed * 12.9898 + index * 78.233) * 43758.5453);
+      const timing = fractional(random * 7.31);
+      const angle = (phase + timing) * Math.PI * 2;
+      const along = Math.min(path.length, Math.max(0, fractional(random + 0.07 * index) * path.length + Math.sin(angle) * size * 0.05));
+      const sample = samplePath(path, along, cursor);
+      const bodyWidth = widthAt(along, sample.p);
+      const side = index % 2 === 0 ? 1 : -1;
+      const reach = bodyWidth * (0.9 + 1.4 * Math.pow(0.5 + 0.5 * Math.cos(angle), 2));
+      const radius = baseWidth * (0.22 + 0.22 * fractional(random * 3.7));
+      addDot(sample.x - sample.ty * reach * side, sample.y + sample.tx * reach * side,
+        radius / edge, CENTER_FIELD, radius, lightAt(along));
+    }
+  });
+  packField();
+}
+
+// Field and width go out at 16 bits (high byte in red, low byte in green;
+// linear filtering of both bytes still interpolates the value correctly).
+function packField() {
+  const fieldData = fieldImage.data, widthData = widthImage.data;
+  const range = widthRange();
+  for (let index = 0, offset = 0; index < fieldSum.length; index++, offset += 4) {
+    const value = fieldSum[index];
+    const packedField = Math.min(65535, Math.round(value / FIELD_RANGE * 65535));
+    fieldData[offset] = packedField >> 8;
+    fieldData[offset + 1] = packedField & 255;
+    fieldData[offset + 3] = 255;
+    if (value > 1e-6) {
+      fieldData[offset + 2] = Math.round(Math.min(1, lightSum[index] / value) * 255);
+      const packedWidth = Math.min(65535, Math.round(widthSum[index] / value / range * 65535));
+      widthData[offset] = packedWidth >> 8;
+      widthData[offset + 1] = packedWidth & 255;
+    } else {
+      fieldData[offset + 2] = 0;
+      widthData[offset] = 0;
+      widthData[offset + 1] = 0;
+    }
+    widthData[offset + 3] = 255;
+  }
+  fieldLayer.drawingContext.putImageData(fieldImage, 0, 0);
+  widthLayer.drawingContext.putImageData(widthImage, 0, 0);
+}
+
+function fractional(value) {
+  return value - Math.floor(value);
 }
 
 // ---------------------------------------------------------------------------
@@ -351,123 +590,11 @@ function samplePath(path, s, cursor) {
 }
 
 // ---------------------------------------------------------------------------
-// Field
-
-// Gaussian stamps. Red carries the field; green carries field × light level,
-// so green / red in the shader is the light-flow phase.
-function createSprites() {
-  const makeSprite = (peak, light) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = SPRITE_SIZE;
-    const context = canvas.getContext('2d');
-    const image = context.createImageData(SPRITE_SIZE, SPRITE_SIZE);
-    const sigma = SPRITE_SIZE / 8;
-    const middle = (SPRITE_SIZE - 1) / 2;
-    for (let y = 0; y < SPRITE_SIZE; y++) {
-      for (let x = 0; x < SPRITE_SIZE; x++) {
-        const gaussian = Math.exp(-((x - middle) ** 2 + (y - middle) ** 2) / (2 * sigma * sigma));
-        const offset = (y * SPRITE_SIZE + x) * 4;
-        image.data[offset] = Math.round(255 * peak * gaussian);
-        image.data[offset + 1] = Math.round(255 * peak * gaussian * light);
-        image.data[offset + 2] = 0;
-        image.data[offset + 3] = 255;
-      }
-    }
-    context.putImageData(image, 0, 0);
-    return canvas;
-  };
-  strokeSprites = Array.from({ length: LIGHT_LEVELS }, (_, level) => makeSprite(STROKE_PEAK, level / (LIGHT_LEVELS - 1)));
-  dropSprite = makeSprite(DROP_PEAK, 0.5);
-}
-
-function stamp(context, sprite, x, y, sigma, scale) {
-  const size = sigma * 8 * scale;
-  context.drawImage(sprite, x * scale - size / 2, y * scale - size / 2, size, size);
-}
-
-function renderField(phase) {
-  const context = fieldLayer.drawingContext;
-  const scale = fieldLayer.width / width;
-  context.globalCompositeOperation = 'source-over';
-  context.fillStyle = '#000';
-  context.fillRect(0, 0, fieldLayer.width, fieldLayer.height);
-  context.globalCompositeOperation = 'lighter';
-  const size = minDimension();
-  const baseWidth = Number(thicknessSlider.value()) * size;
-  const swell = Number(swellSlider.value());
-  const breathing = 1 + Number(breathingSlider.value()) * 0.2 * Math.sin(phase * Math.PI * 2);
-  const organic = Number(organicSlider.value());
-  const endSwell = Number(endSwellSlider.value());
-  const droplets = Number(dropletSlider.value());
-  const swellWavelength = size * 0.2;
-  const lightWavelength = size * 0.35;
-
-  strokes.forEach(stroke => {
-    const path = strokePath(stroke);
-    const widthAt = (s, pressure) => {
-      const organicWidth = 1 + organic * 0.5 * (noise(stroke.seed + s / (size * 0.09)) * 2 - 1);
-      const swellWidth = 1 + swell * 0.45 * Math.sin((s / swellWavelength - phase) * Math.PI * 2);
-      const pressureWidth = 0.45 + pressure * 1.1;
-      return Math.max(1.5, baseWidth * organicWidth * swellWidth * pressureWidth * breathing);
-    };
-
-    // A tap, or a very short stroke: a single droplet.
-    if (path.length < baseWidth * 0.6) {
-      const point = path.points[0];
-      const radius = baseWidth * (1 + endSwell * 0.4) * breathing * (1 + swell * 0.15 * Math.sin(phase * Math.PI * 2));
-      stamp(context, dropSprite, point.x, point.y, radius / DROP_EDGE, scale);
-      return;
-    }
-
-    // The stroke body: stamps every STAMP_SPACING sigmas along the path.
-    const cursor = { index: 0 };
-    let s = 0;
-    while (s <= path.length) {
-      const sample = samplePath(path, s, cursor);
-      const halfWidth = widthAt(s, sample.p);
-      const sigma = halfWidth / STROKE_EDGE;
-      const light = 0.5 + 0.5 * Math.sin((s / lightWavelength - phase) * Math.PI * 2);
-      stamp(context, strokeSprites[Math.round(light * (LIGHT_LEVELS - 1))], sample.x, sample.y, sigma, scale);
-      s += Math.max(1, sigma * STAMP_SPACING);
-    }
-
-    // Swollen, rounded ends, like drops at the tips of the reference.
-    [0, path.length].forEach(endS => {
-      const sample = samplePath(path, endS, cursor);
-      const radius = widthAt(endS, sample.p) * (1 + endSwell * 0.6);
-      stamp(context, dropSprite, sample.x, sample.y, radius / DROP_EDGE * 0.85, scale);
-    });
-
-    // Droplets slide back and forth along the stroke, pull away from it and
-    // merge back in, once per loop.
-    const dropletCount = Math.round(droplets * path.length / (size * 0.12));
-    for (let index = 0; index < dropletCount; index++) {
-      const random = fractional(Math.sin(stroke.seed * 12.9898 + index * 78.233) * 43758.5453);
-      const timing = fractional(random * 7.31);
-      const angle = (phase + timing) * Math.PI * 2;
-      const along = fractional(random + 0.07 * index) * path.length + Math.sin(angle) * size * 0.05;
-      const sample = samplePath(path, Math.min(path.length, Math.max(0, along)), cursor);
-      const bodyWidth = widthAt(Math.min(path.length, Math.max(0, along)), sample.p);
-      const side = index % 2 === 0 ? 1 : -1;
-      const reach = bodyWidth * (0.9 + 1.4 * Math.pow(0.5 + 0.5 * Math.cos(angle), 2));
-      const radius = baseWidth * (0.22 + 0.22 * fractional(random * 3.7));
-      stamp(context, dropSprite,
-        sample.x - sample.ty * reach * side,
-        sample.y + sample.tx * reach * side,
-        radius / DROP_EDGE, scale);
-    }
-  });
-  context.globalCompositeOperation = 'source-over';
-}
-
-function fractional(value) {
-  return value - Math.floor(value);
-}
-
-// ---------------------------------------------------------------------------
-// Backgrounds
+// Backgrounds (built-in ones, uploads and frost work as in Surface Refractive
+// Metaballs).
 
 function rebuildBackground() {
+  backgroundRevision++;
   const mode = backgroundSelect ? backgroundSelect.value() : 'black';
   backgroundLayer.push();
   backgroundLayer.clear();
@@ -476,7 +603,7 @@ function rebuildBackground() {
   else if (mode === 'white') backgroundLayer.background(255);
   else drawDarkBackground(backgroundLayer);
   backgroundLayer.pop();
-  if (drawHint) drawHint.elt.classList.toggle('is-on-light', mode === 'white' || mode === 'checker');
+  if (drawHint) drawHint.elt.classList.toggle('is-on-light', !uploadedTexture && (mode === 'white' || mode === 'checker'));
 }
 
 // Near-black with faint grain and a soft glow, so the glass has something
@@ -501,12 +628,12 @@ function drawTransparencyCheckerboard(target) {
   target.background(255);
   target.noStroke();
   const cell = max(10, min(width, height) / 44);
-  for (let row = 0; row < ceil(height / cell) + 1; row++) {
-    for (let column = 0; column < ceil(width / cell) + 1; column++) {
-      target.fill((row + column) % 2 === 0 ? '#ffffff' : '#d1d3d4');
-      target.rect(column * cell, row * cell, cell + 0.5, cell + 0.5);
-    }
-  }
+  const columns = ceil(width / cell) + 1;
+  const rows = ceil(height / cell) + 1;
+  Array.from({ length: rows }).forEach((_, row) => Array.from({ length: columns }).forEach((__, column) => {
+    target.fill((row + column) % 2 === 0 ? '#ffffff' : '#d1d3d4');
+    target.rect(column * cell, row * cell, cell + 0.5, cell + 0.5);
+  }));
 }
 
 function drawAffirmationBackground(target) {
@@ -514,22 +641,233 @@ function drawAffirmationBackground(target) {
   target.fill(255);
   target.noStroke();
   target.textFont('Octagrid CR');
+  target.textStyle(NORMAL);
   target.textAlign(LEFT, TOP);
+  if ('fontKerning' in target.drawingContext) target.drawingContext.fontKerning = 'normal';
+  if ('fontVariantLigatures' in target.drawingContext) {
+    target.drawingContext.fontVariantLigatures = 'common-ligatures discretionary-ligatures contextual';
+  }
+  if (target.canvas && target.canvas.style) {
+    target.canvas.style.fontFeatureSettings = '"liga" 1, "dlig" 1, "calt" 1';
+    target.canvas.style.fontVariantLigatures = 'common-ligatures discretionary-ligatures contextual';
+  }
+
   const referenceSize = 1080;
   const scaleFactor = max(width / referenceSize, height / referenceSize);
   const originX = (width - referenceSize * scaleFactor) * 0.5;
   const originY = (height - referenceSize * scaleFactor) * 0.5;
-  [['Affirmation', 70], ['Detectably', 260], ['Mysterious', 455], ['Affiliations', 650], ['Goldfishes', 845]].forEach(([text, y]) => {
+  const lines = [
+    { text: 'Affirmation', y: 70, maxWidth: 930 },
+    { text: 'Detectably', y: 260, maxWidth: 930 },
+    { text: 'Mysterious', y: 455, maxWidth: 930 },
+    { text: 'Affiliations', y: 650, maxWidth: 930 },
+    { text: 'Goldfishes', y: 845, maxWidth: 930 }
+  ];
+
+  lines.forEach(line => {
+    const targetWidth = line.maxWidth * scaleFactor;
     let fontSize = 190 * scaleFactor;
     target.textSize(fontSize);
-    const targetWidth = 930 * scaleFactor;
-    const measuredWidth = target.textWidth(text);
+    const measuredWidth = target.textWidth(line.text);
     if (measuredWidth > targetWidth) {
       fontSize *= targetWidth / measuredWidth;
       target.textSize(fontSize);
     }
-    target.text(text, originX + 58 * scaleFactor, originY + y * scaleFactor);
+    target.text(line.text, originX + 58 * scaleFactor, originY + line.y * scaleFactor);
   });
+}
+
+function textureDimensions(backgroundSource) {
+  if (backgroundSource === uploadedVideo && uploadedVideo) return [uploadedVideo.elt.videoWidth || width, uploadedVideo.elt.videoHeight || height];
+  return [backgroundSource.width || width, backgroundSource.height || height];
+}
+
+// Cache static backdrops; refresh video frames. Blur before refraction so
+// every texture lookup sees a continuous image, without sparse-sample echoes.
+function prepareFrostTexture(source) {
+  const amount = Number(frostSlider.value());
+  if (amount <= 0) return source;
+  const scale = Math.min(1, 512 / Math.max(width, height));
+  const w = Math.max(2, Math.round(width * scale));
+  const h = Math.max(2, Math.round(height * scale));
+  const media = source.canvas || source.elt || source;
+  const dimensions = textureDimensions(source);
+  if (source === uploadedVideo && (!media.videoWidth || media.readyState < 2)) return backgroundLayer;
+  const stamp = source === uploadedVideo ? media.currentTime : backgroundRevision;
+  const key = [amount, w, h, dimensions[0], dimensions[1], stamp].join(':');
+  if (frostCache && frostCache.source === source && frostCache.key === key) return frostLayer;
+  if (!frostLayer || frostLayer.width !== w || frostLayer.height !== h) {
+    if (frostLayer) frostLayer.remove();
+    if (frostInputLayer) frostInputLayer.remove();
+    frostLayer = createGraphics(w, h);
+    frostInputLayer = createGraphics(w, h);
+    frostLayer.pixelDensity(1);
+    frostInputLayer.pixelDensity(1);
+  }
+  const cover = Math.max(w / dimensions[0], h / dimensions[1]);
+  const dw = dimensions[0] * cover, dh = dimensions[1] * cover;
+  const input = frostInputLayer.drawingContext;
+  input.clearRect(0, 0, w, h);
+  input.drawImage(media, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  const sigma = Math.max(0.1, amount * amount * Math.min(w, h) * 0.075);
+  const ctx = frostLayer.drawingContext;
+  ctx.clearRect(0, 0, w, h);
+  if (canvasBlurSupported()) {
+    ctx.save();
+    ctx.filter = 'blur(' + sigma + 'px)';
+    // Sum the disjoint tiles' blurred coverage without source-over seams.
+    ctx.globalCompositeOperation = 'lighter';
+    // Extend edge pixels beyond the viewport to avoid dark blur borders.
+    const pad = Math.ceil(sigma * 4);
+    const tile = frostInputLayer.canvas;
+    [0, 1, 2].forEach(y => [0, 1, 2].forEach(x => {
+      const sx = x === 0 ? 0 : x === 1 ? 0 : w - 1;
+      const sy = y === 0 ? 0 : y === 1 ? 0 : h - 1;
+      ctx.drawImage(tile, sx, sy, x === 1 ? w : 1, y === 1 ? h : 1,
+        x === 0 ? -pad : x === 1 ? 0 : w,
+        y === 0 ? -pad : y === 1 ? 0 : h,
+        x === 1 ? w : pad, y === 1 ? h : pad);
+    }));
+    ctx.restore();
+  } else {
+    // Without canvas filters (Safari), p5's filter(BLUR) costs seconds per
+    // slider step; a three-pass box blur approximates the same Gaussian.
+    const image = input.getImageData(0, 0, w, h);
+    boxBlurImage(image.data, w, h, sigma);
+    ctx.putImageData(image, 0, 0);
+  }
+  frostCache = { source, key };
+  return frostLayer;
+}
+
+// Some browsers expose ctx.filter but ignore it: blur one white pixel and
+// check that it spread.
+let canvasBlurResult = null;
+function canvasBlurSupported() {
+  if (canvasBlurResult !== null) return canvasBlurResult;
+  canvasBlurResult = false;
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = probe.height = 9;
+    const probeContext = probe.getContext('2d', { willReadFrequently: true });
+    if (!('filter' in probeContext)) return false;
+    const dot = document.createElement('canvas');
+    dot.width = dot.height = 9;
+    const dotContext = dot.getContext('2d');
+    dotContext.fillStyle = '#fff';
+    dotContext.fillRect(4, 4, 1, 1);
+    probeContext.filter = 'blur(2px)';
+    probeContext.drawImage(dot, 0, 0);
+    canvasBlurResult = probeContext.getImageData(2, 4, 1, 1).data[3] > 0;
+  } catch (error) {
+    canvasBlurResult = false;
+  }
+  return canvasBlurResult;
+}
+
+// Gaussian approximated by three box blurs (Kovesi), edges clamped.
+function boxBlurImage(pixels, w, h, sigma) {
+  const passes = 3;
+  const ideal = Math.sqrt(12 * sigma * sigma / passes + 1);
+  let lower = Math.floor(ideal);
+  if (lower % 2 === 0) lower--;
+  const upper = lower + 2;
+  const lowerCount = Math.round((12 * sigma * sigma - passes * lower * lower - 4 * passes * lower - 3 * passes) / (-4 * lower - 4));
+  const scratch = new Uint8ClampedArray(pixels.length);
+  for (let pass = 0; pass < passes; pass++) {
+    const radius = ((pass < lowerCount ? lower : upper) - 1) / 2;
+    if (radius < 1) continue;
+    boxBlurLine(pixels, scratch, w, h, radius, 4, w * 4);
+    boxBlurLine(scratch, pixels, h, w, radius, w * 4, 4);
+  }
+}
+
+// Running-sum box blur along one axis: `count` samples per line, `step`
+// bytes between samples, `lineStep` bytes between lines.
+function boxBlurLine(source, target, count, lines, radius, step, lineStep) {
+  const r = Math.min(radius, count - 1);
+  const span = 2 * r + 1;
+  for (let line = 0; line < lines; line++) {
+    const start = line * lineStep;
+    const last = start + (count - 1) * step;
+    for (let channel = 0; channel < 4; channel++) {
+      let sum = source[start + channel] * (r + 1);
+      for (let i = 1; i <= r; i++) sum += source[Math.min(start + i * step, last) + channel];
+      for (let i = 0; i < count; i++) {
+        target[start + i * step + channel] = sum / span;
+        const add = Math.min(i + r + 1, count - 1);
+        const remove = Math.max(i - r, 0);
+        sum += source[start + add * step + channel] - source[start + remove * step + channel];
+      }
+    }
+  }
+}
+
+function stopUploadedVideo() {
+  if (!uploadedVideo) return;
+  uploadedVideo.pause();
+  uploadedVideo.remove();
+  uploadedVideo = null;
+}
+
+// Uploads never leave the browser. Images are drawn into a buffer (capped at
+// MAX_UPLOAD_EDGE, a safe WebGL texture size) from an object URL rather than
+// through p5's loader, which fetches and so needs a looser connect-src.
+function handleBackgroundUpload(file) {
+  if (!file) return;
+  const raw = file.file || file;
+  const type = file.type || String(raw.type || '').split('/')[0];
+  const showName = () => {
+    uploadName.html(raw.name || 'Uploaded file');
+    uploadRemoveButton.show();
+    backgroundSelect.elt.parentElement.classList.add('is-inactive');
+  };
+  if (type === 'image') {
+    const url = URL.createObjectURL(raw);
+    const element = new Image();
+    element.onload = () => {
+      const scale = Math.min(1, MAX_UPLOAD_EDGE / Math.max(element.naturalWidth, element.naturalHeight));
+      const imageWidth = Math.max(1, Math.round(element.naturalWidth * scale));
+      const imageHeight = Math.max(1, Math.round(element.naturalHeight * scale));
+      const buffer = createGraphics(imageWidth, imageHeight);
+      buffer.pixelDensity(1);
+      buffer.drawingContext.drawImage(element, 0, 0, imageWidth, imageHeight);
+      URL.revokeObjectURL(url);
+      stopUploadedVideo();
+      if (uploadedTexture && uploadedTexture.remove && uploadedTexture !== uploadedVideo) uploadedTexture.remove();
+      uploadedTexture = buffer;
+      showName();
+      setStatus('Background: ' + (raw.name || 'image') + '.');
+    };
+    element.onerror = () => {
+      URL.revokeObjectURL(url);
+      setStatus('That image could not be read. Try a JPG, PNG or WebP.');
+    };
+    element.src = url;
+  } else if (type === 'video') {
+    stopUploadedVideo();
+    const url = URL.createObjectURL(raw);
+    uploadedVideo = createVideo(url, () => uploadedVideo.loop());
+    uploadedVideo.hide();
+    uploadedVideo.elt.muted = true;
+    uploadedVideo.elt.playsInline = true;
+    uploadedVideo.elt.addEventListener('error', () => setStatus('That video could not be played in this browser. Try an MP4 (H.264).'));
+    uploadedTexture = uploadedVideo;
+    showName();
+    setStatus('Background: ' + (raw.name || 'video') + '.');
+  } else {
+    setStatus('Choose an image or a video file.');
+  }
+}
+
+function useGeneratedBackground() {
+  if (uploadedTexture && uploadedTexture !== uploadedVideo && uploadedTexture.remove) uploadedTexture.remove();
+  uploadedTexture = null;
+  stopUploadedVideo();
+  uploadName.html('No file chosen');
+  uploadRemoveButton.hide();
+  backgroundSelect.elt.parentElement.classList.remove('is-inactive');
+  if (backgroundFileInput) backgroundFileInput.elt.value = '';
 }
 
 // ---------------------------------------------------------------------------
@@ -554,8 +892,9 @@ function addExampleDrawing() {
   strokes.push({ seed: 12, path: null, points: [{ u: -0.36, v: 0.26, p: 0.35 }] });
 }
 
-// ---------------------------------------------------------------------------
-// Interface (same building blocks as Surface Refractive Metaballs).
+// Interface. Styles live in tool.css (the site's CSP blocks injected <style>).
+// Buttons use click, not p5's mousePressed (mousedown), so Enter and Space
+// work from the keyboard too.
 
 function onClick(element, handler) {
   element.elt.addEventListener('click', handler);
@@ -573,6 +912,9 @@ function slug(text) {
   return 'ks-' + String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
 }
 
+// A section: rule, title, optional detail or Reset on the right.
+// Collapsible section: the whole title row toggles it (the chevron alone is
+// a small target). Controls go in the returned body.
 function section(parentElement, title, options = {}) {
   const root = createElement('section').parent(parentElement).addClass('ks-section');
   const header = createDiv().parent(root).addClass('ks-section-header');
@@ -585,6 +927,7 @@ function section(parentElement, title, options = {}) {
   if (options.resettable) {
     textButton(header, 'Reset', () => {
       root.elt.querySelectorAll('.ks-control-row').forEach(row => row.ksReset && row.ksReset());
+      if (options.onReset) options.onReset();
     }, 'ks-link-button ks-section-reset').attribute('aria-label', 'Reset ' + title.toLowerCase() + ' settings');
   }
   createSpan('').parent(header).addClass('ks-section-chevron').attribute('aria-hidden', 'true');
@@ -623,12 +966,18 @@ function control(parentElement, label, low, high, value, step, callback) {
     slider.elt.style.setProperty('--fill', ((slider.value() - low) / (high - low) * 100) + '%');
   };
   slider.input(() => { sync(); if (callback) callback(); });
+  // Double-click a label to put one setting back.
   row.elt.ksReset = () => { slider.value(value); sync(); if (callback) callback(); };
   row.elt.querySelector('label').addEventListener('dblclick', row.elt.ksReset);
   row.elt.querySelector('label').title = 'Double-click to reset';
   slider.row = row;
   sync();
   return slider;
+}
+
+function setControlEnabled(slider, enabled) {
+  slider.elt.disabled = !enabled;
+  slider.row.elt.classList.toggle('is-disabled', !enabled);
 }
 
 function createPillSelect(parentElement, accessibleName) {
@@ -640,6 +989,7 @@ function createPillSelect(parentElement, accessibleName) {
   const options = [];
   let currentValue = '';
   let changeHandler = null;
+
   trigger.elt.type = 'button';
   trigger.elt.setAttribute('aria-haspopup', 'listbox');
   trigger.elt.setAttribute('aria-expanded', 'false');
@@ -659,7 +1009,9 @@ function createPillSelect(parentElement, accessibleName) {
     });
     root.addClass('is-open');
     trigger.elt.setAttribute('aria-expanded', 'true');
-    return options.find(option => option.value === currentValue) || options[0];
+    const selectedOption = options.find(option => option.value === currentValue) || options[0];
+    if (selectedOption) selectedOption.button.elt.scrollIntoView({ block: 'nearest' });
+    return selectedOption;
   }
 
   function selectValue(nextValue, announceChange) {
@@ -680,6 +1032,7 @@ function createPillSelect(parentElement, accessibleName) {
     if (root.elt.classList.contains('is-open')) closeMenu();
     else openMenu();
   });
+
   trigger.elt.addEventListener('keydown', event => {
     if (event.key === 'Escape') closeMenu();
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -688,6 +1041,7 @@ function createPillSelect(parentElement, accessibleName) {
       if (selectedOption) selectedOption.button.elt.focus();
     }
   });
+
   optionsPanel.elt.addEventListener('keydown', event => {
     const index = options.findIndex(option => option.button.elt === document.activeElement);
     if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); }
@@ -697,11 +1051,13 @@ function createPillSelect(parentElement, accessibleName) {
       if (next) next.button.elt.focus();
     }
   });
+
   document.addEventListener('click', event => {
     if (!root.elt.contains(event.target)) closeMenu();
   });
 
   const api = {
+    elt: root.elt,
     option(label, value = label) {
       const optionValue = String(value);
       const optionButton = createButton(label).parent(optionsPanel).addClass('ks-pill-option');
@@ -714,7 +1070,9 @@ function createPillSelect(parentElement, accessibleName) {
     },
     selected(value) { selectValue(value, false); return api; },
     value() { return currentValue; },
-    changed(handler) { changeHandler = handler; return api; }
+    changed(handler) { changeHandler = handler; return api; },
+    style(property, value) { root.style(property, value); return api; },
+    addClass(className) { root.addClass(className); return api; }
   };
   return api;
 }
@@ -723,12 +1081,21 @@ function updateDrawHint() {
   if (drawHint) drawHint.elt.classList.toggle('is-hidden', strokes.length > 0);
 }
 
+function setStatus(message) {
+  if (backgroundStatus) backgroundStatus.html(message);
+}
+
+// The typography background is drawn to a canvas, which does not wait for
+// web fonts: redraw it once Octagrid (tool.css) has loaded.
+function loadInterfaceFonts() {
+  if (!document.fonts || !document.fonts.load) return;
+  document.fonts.load('190px "Octagrid CR"').then(() => {
+    if (backgroundLayer && backgroundSelect && backgroundSelect.value() === 'type') rebuildBackground();
+  }).catch(() => {});
+}
+
 function createControls() {
-  if (document.fonts && document.fonts.load) {
-    document.fonts.load('190px "Octagrid CR"').then(() => {
-      if (backgroundSelect && backgroundSelect.value() === 'type') rebuildBackground();
-    }).catch(() => {});
-  }
+  loadInterfaceFonts();
   drawHint = createDiv('Draw here').parent('ks-stage').addClass('ks-draw-hint is-hidden');
   drawHint.attribute('aria-hidden', 'true');
   const panel = select('#ks-panel');
@@ -738,38 +1105,65 @@ function createControls() {
   createSpan('Prototype').parent(title).addClass('ks-title-tag');
   createP('Draw with liquid glass. Strokes keep their shape while swells, droplets and light flow along them.').parent(header).addClass('ks-intro');
 
-  const drawSection = section(panel, 'Draw', { open: true });
+  // Draw
+  const drawSection = section(panel, 'Draw', { open: true, resettable: true });
   createP('Drag on the canvas to draw; tap for a droplet. Undo with ⌘Z or Ctrl+Z.').parent(drawSection).addClass('ks-note');
   thicknessSlider = control(drawSection, 'Thickness', 0.008, 0.07, 0.03, 0.001);
+  organicSlider = control(drawSection, 'Organic width', 0, 1, 0.5, 0.01);
+  endSwellSlider = control(drawSection, 'End swell', 0, 1, 0.5, 0.01);
   const drawButtons = createDiv().parent(drawSection).addClass('ks-export-buttons');
   textButton(drawButtons, 'Undo', undoStroke);
   textButton(drawButtons, 'Clear', clearStrokes);
   textButton(drawButtons, 'Example', () => { clearStrokes(); addExampleDrawing(); updateDrawHint(); });
 
+  // Motion
   const motionSection = section(panel, 'Motion', { open: true, resettable: true });
   swellSlider = control(motionSection, 'Flowing swell', 0, 1, 0.5, 0.01);
   breathingSlider = control(motionSection, 'Breathing', 0, 1, 0, 0.01);
   dropletSlider = control(motionSection, 'Droplets', 0, 1, 0.35, 0.01);
-  lightFlowSlider = control(motionSection, 'Light flow', 0, 1, 0.6, 0.01);
+  lightFlowSlider = control(motionSection, 'Light flow', 0, 1, 0.4, 0.01);
   loopSlider = control(motionSection, 'Loop length (s)', 2, 12, 6, 0.5, () => { loopStartMillis = millis(); });
 
-  const glassSection = section(panel, 'Glass', { resettable: true });
-  organicSlider = control(glassSection, 'Organic width', 0, 1, 0.5, 0.01);
-  endSwellSlider = control(glassSection, 'End swell', 0, 1, 0.5, 0.01);
-  lensSlider = control(glassSection, 'Lens height', 0, 1, 0.45, 0.01);
-  refractionSlider = control(glassSection, 'Refraction', 0, 0.08, 0.03, 0.001);
-  dispersionSlider = control(glassSection, 'Chromatic dispersion', 0, 0.4, 0.12, 0.01);
-  highlightSlider = control(glassSection, 'Highlights', 0, 2, 1, 0.01);
-  absorptionSlider = control(glassSection, 'Thickness absorption', 0, 2, 0.2, 0.01);
+  // Glass: the same parameters and ranges as Surface Refractive Metaballs.
+  const glassSection = section(panel, 'Glass', { resettable: true, open: true });
+  depthSlider = control(glassSection, 'Lens height', 0.18, 0.78, 0.48, 0.01);
+  mergeSlider = control(glassSection, 'Merge distance', 0.04, 0.26, 0.19, 0.005);
+  iorSlider = control(glassSection, 'Index of refraction', 1.02, 1.65, 1.38, 0.01);
+  dispersionSlider = control(glassSection, 'Chromatic dispersion', 0, 0.045, 0.012, 0.001);
+  absorptionSlider = control(glassSection, 'Thickness absorption', 0, 3, 0.25, 0.05);
+  roughnessSlider = control(glassSection, 'Highlight roughness', 0, 1, 0.24, 0.01);
+  frostSlider = control(glassSection, 'Frost', 0, 1, 0, 0.01);
 
+  // Background
   const backgroundSection = section(panel, 'Background');
-  backgroundSelect = createPillSelect(field(backgroundSection, 'Backdrop'), 'Background');
+  backgroundSelect = createPillSelect(field(backgroundSection, 'Built-in'), 'Built-in background');
   backgroundSelect.option('Black', 'black');
   backgroundSelect.option('Typography', 'type');
   backgroundSelect.option('Checkerboard', 'checker');
   backgroundSelect.option('White', 'white');
-  backgroundSelect.changed(rebuildBackground);
+  // Picking a built-in background replaces an uploaded one.
+  backgroundSelect.changed(() => {
+    if (uploadedTexture) useGeneratedBackground();
+    rebuildBackground();
+  });
+  const uploadField = field(backgroundSection, 'Your image or video');
+  const uploadRow = createDiv().parent(uploadField).addClass('ks-upload-row');
+  const upload = createFileInput(handleBackgroundUpload, false).parent(uploadRow);
+  upload.elt.accept = 'image/*,video/*';
+  backgroundFileInput = upload;
+  upload.addClass('ks-file-input');
+  upload.attribute('tabindex', '-1');
+  upload.attribute('aria-hidden', 'true');
+  textButton(uploadRow, 'Upload', () => upload.elt.click());
+  uploadName = createSpan('No file chosen').parent(uploadRow).addClass('ks-upload-name');
+  uploadRemoveButton = textButton(uploadRow, 'Remove', () => { useGeneratedBackground(); rebuildBackground(); }, 'ks-link-button');
+  uploadRemoveButton.hide();
+  createDiv('Files stay on your device. Nothing is uploaded to a server.').parent(uploadField).addClass('ks-meta');
+  backgroundStatus = createDiv('').parent(backgroundSection).addClass('ks-status');
+  backgroundStatus.attribute('role', 'status');
+  backgroundStatus.attribute('aria-live', 'polite');
 
+  // Canvas
   const canvasSection = section(panel, 'Canvas', {
     detail: sectionHeader => { canvasSizeLabel = createSpan('1080 × 1080').parent(sectionHeader).addClass('ks-section-detail'); }
   });

@@ -17,7 +17,7 @@ export const EXPERIMENTS = [
     src: "experiments/liquid-glass-strokes/index.html",
     poster: "experiments/liquid-glass-strokes/poster.webp",
     shareImage: "experiments/liquid-glass-strokes/poster.jpg",
-    posterAlt: "Looping lines of liquid glass with swollen rounded ends and small droplets, lit with bright rims on black"
+    posterAlt: "Looping lines of liquid glass with swollen ends and droplets, refracting the white Octagrid words Affirmation, Detectably, Mysterious on black"
   },
   {
     slug: "liquid-glass",
