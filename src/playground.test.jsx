@@ -61,11 +61,17 @@ describe("playground registry", () => {
     positions.slice(1).forEach((position, index) => expect(position - positions[index]).toBeGreaterThan(5));
     // Sheet order is kept around them.
     expect(mixed.filter((item) => !item.href)).toEqual(sheet);
+    // Each video links to its own experiment and lives in its folder.
     for (const item of extras) {
-      expect(item.href).toBe("/playground/liquid-glass");
-      expect(item.src).toMatch(/^\/staging\/experiments\/liquid-glass\/feed\//);
+      const slug = item.href.replace("/playground/", "");
+      expect(findExperiment(slug)).not.toBeNull();
+      expect(item.src.startsWith(`/staging/experiments/${slug}/feed/`)).toBe(true);
+      expect(item.linkLabel).toBe(findExperiment(slug).title);
       expect(item["data-media-type"]).toBe("video");
     }
+    expect(new Set(extras.map((item) => item.href))).toEqual(
+      new Set(["/playground/liquid-glass-strokes", "/playground/liquid-glass"])
+    );
     expect(withPlaygroundItems([], "/")).toEqual([]);
   });
 

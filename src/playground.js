@@ -16,8 +16,17 @@ export const EXPERIMENTS = [
     tags: ["WebGL", "p5.js", "Shader", "Drawing"],
     src: "experiments/liquid-glass-strokes/index.html",
     poster: "experiments/liquid-glass-strokes/poster.webp",
+    posterVideo: "experiments/liquid-glass-strokes/poster.mp4",
     shareImage: "experiments/liquid-glass-strokes/poster.jpg",
-    posterAlt: "Looping lines of liquid glass with swollen ends and droplets, refracting the white Octagrid words Affirmation, Detectably, Mysterious on black"
+    posterAlt: "A looping scribble of liquid glass with a long drop hanging from it, drawn over the white serif words Liquid Stroke on black",
+    feed: [
+      {
+        file: "experiments/liquid-glass-strokes/feed/liquid-glass-strokes-01.mp4",
+        width: 1080,
+        height: 1080,
+        alt: "Liquid glass strokes over the white serif words Liquid Stroke on black, dissolving away and drawn again"
+      }
+    ]
   },
   {
     slug: "liquid-glass",
