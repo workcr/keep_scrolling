@@ -4,7 +4,8 @@
 export const SITE = {
   url: "https://keep-scrolling.com",
   // Opening line of the home page (src/components/HomeIntro.jsx).
-  intro: "Hi, I’m Rodrigo Mendes, a Creative Director who builds ideas into systems that keep shaping culture.",
+  intro:
+    "Rodrigo Mendes is a Creative Director, Art Director, and Designer passionate about crafting ideas and systems that help partners and clients make a lasting impact on culture. Keep scrolling to see the work.",
   name: "Rodrigo Mendes",
   siteName: "Keep Scrolling — Rodrigo Mendes",
   jobTitle: "Creative Director",

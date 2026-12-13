@@ -720,3 +720,32 @@ nav a {
     gap: 8px;
   }
 }
+
+/* Desktop home, first visit (src/pages/Home.jsx): the introduction opens the
+   page under the header, in the same style as "Scroll", and fades to white as
+   the page scrolls. Same line height and tracking as the wordmark's Figma
+   style. */
+@media (min-width: 1024px) {
+  .home-stage {
+    --home-intro-size: clamp(30px, 3.2vw, 72px);
+  }
+
+  .home-scroll-prompt > div {
+    font-size: var(--home-intro-size);
+    line-height: 1;
+    gap: 0.2em;
+  }
+}
+
+.home-desktop-intro-text {
+  position: absolute;
+  top: 112px;
+  left: 16px;
+  right: 16px;
+  z-index: 2;
+  margin: 0;
+  font-size: var(--home-intro-size, 30px);
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  will-change: opacity;
+}

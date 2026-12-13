@@ -13,8 +13,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 // height, same left edge), as in the Figma design where both share one style.
 //
 // Shown once per visit. With "reduce motion" on, it never moves by itself.
+// Phones and tablets only: on desktop the intro is part of the page's own
+// scroll (see DESKTOP_INTRO_QUERY and the intro offset in Home.jsx).
 
 const SEEN_KEY = "ks-intro-seen";
+
+// Screens that get the scroll-driven intro in Home.jsx instead of this one.
+export const DESKTOP_INTRO_QUERY = "(min-width: 1024px)";
 const START_DELAY_MS = 600;
 const RESUME_AFTER_MS = 1500;
 const AUTO_SECONDS = 7; // whole intro, when left to play on its own
@@ -35,7 +40,7 @@ export function introAlreadySeen() {
   }
 }
 
-function rememberSeen() {
+export function rememberSeen() {
   try {
     window.sessionStorage.setItem(SEEN_KEY, "1");
   } catch {
