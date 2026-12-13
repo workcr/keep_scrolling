@@ -747,5 +747,5 @@ nav a {
   font-size: var(--home-intro-size, 30px);
   line-height: 0.9;
   letter-spacing: -0.03em;
-  will-change: transform, opacity;
+  will-change: opacity;
 }

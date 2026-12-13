@@ -29,10 +29,8 @@ const ACTIVE_VIDEO_BEHIND_ITEMS = 1;
 // and the smallest gap between the introduction and "Scroll".
 const INTRO_BOTTOM_MARGIN_PX = 32;
 const INTRO_MIN_GAP_PX = 48;
-// The introduction is fully faded out after this share of the intro's scroll,
-// and drifts up slower than the page so it fades before reaching the header.
+// The introduction is fully faded out after this share of the intro's scroll.
 const INTRO_FADE_SHARE = 0.7;
-const INTRO_TEXT_DRIFT = 0.35;
 
 function parseInlineStyle(input) {
   if (!input) return {};
@@ -290,15 +288,14 @@ export default function Home() {
       )}
       <div className={`home-stage${introMode === "desktop" ? " home-stage-desktop-intro" : ""}`}>
         {introMode === "desktop" && (
-          // Scrolls up with the page and fades to white (the h1 above carries the text).
+          // Stays in place and fades to white (the h1 above carries the text).
           <p
             ref={introTextRef}
             className="home-desktop-intro-text"
             aria-hidden="true"
             style={{
               opacity: introTextOpacity,
-              visibility: introTextOpacity > 0 ? "visible" : "hidden",
-              transform: `translate3d(0, ${-Math.min(smoothedScroll, introScroll) * INTRO_TEXT_DRIFT}px, 0)`
+              visibility: introTextOpacity > 0 ? "visible" : "hidden"
             }}
           >
             {SITE.intro}
