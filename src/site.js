@@ -3,7 +3,7 @@
 // browser-only or Vite-only APIs.
 export const SITE = {
   url: "https://keep-scrolling.com",
-  // Opening line of the home page (src/components/HomeIntro.jsx).
+  // Opening line of the home page (src/pages/Home.jsx).
   intro:
     "Rodrigo Mendes is a Creative Director, Art Director, and Designer passionate about crafting ideas and systems that help partners and clients make a lasting impact on culture. Keep scrolling to see the work.",
   name: "Rodrigo Mendes",

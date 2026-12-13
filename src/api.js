@@ -173,7 +173,7 @@ export async function filtersLoader() {
 }
 
 // Not awaited: the home page (and its intro) renders at once, and the list
-// of work arrives while the intro plays. Other pages still wait for theirs.
+// of work arrives while the visitor reads the intro. Other pages still wait for theirs.
 export function homeLoader() {
   return { items: fetchHomeItems() };
 }
