@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLoaderData } from "react-router-dom";
-import HomeIntro, { DESKTOP_INTRO_QUERY, introAlreadySeen, rememberSeen } from "../components/HomeIntro";
 import MediaCard from "../components/MediaCard";
 import Seo from "../components/Seo";
 import scrollItems from "../data/scroll-items.json";
 import { useHoverProjectTracking } from "../hoverProject";
+import { introAlreadySeen, rememberSeen } from "../homeIntro";
 import { withPlaygroundItems } from "../playground";
 import { SITE } from "../site";
 import { slugifyProjectName } from "../utils";
@@ -25,7 +25,7 @@ const PRELOAD_AHEAD_ITEMS = 6;
 const VIDEO_PRELOAD_AHEAD_ITEMS = 6;
 const ACTIVE_VIDEO_AHEAD_ITEMS = 1;
 const ACTIVE_VIDEO_BEHIND_ITEMS = 1;
-// Desktop intro: room left under the last arrow of "Scroll ↓↓↓" at the start,
+// Intro: room left under the last arrow of "Scroll ↓↓↓" at the start,
 // and the smallest gap between the introduction and "Scroll".
 const INTRO_BOTTOM_MARGIN_PX = 32;
 const INTRO_MIN_GAP_PX = 48;
@@ -113,7 +113,7 @@ function projectNameForItem(item) {
 }
 
 export default function Home() {
-  // The list of work arrives while the intro plays (homeLoader doesn't wait).
+  // The list of work arrives while the visitor reads the intro (homeLoader doesn't wait).
   const { items: itemsPromise } = useLoaderData();
   const [loadedItems, setLoadedItems] = useState(null);
   useEffect(() => {
@@ -140,26 +140,15 @@ export default function Home() {
     height: typeof window !== "undefined" ? window.innerHeight : 0
   }));
   const scrollerRef = useRef(null);
-  // First visit: on desktop the introduction opens the page and fades out as
-  // the visitor scrolls ("desktop"); phones get the HomeIntro overlay ("overlay").
-  // Decided once per visit of the page, so a resize doesn't swap them midway.
-  const [introMode] = useState(() => {
-    if (typeof window === "undefined" || introAlreadySeen()) return null;
-    return window.matchMedia?.(DESKTOP_INTRO_QUERY).matches ? "desktop" : "overlay";
-  });
-  const [introActive, setIntroActive] = useState(introMode === "overlay");
-  // Desktop: how far the page scrolls before "Scroll ↓↓↓" is centred and
+  // First visit: the introduction opens the page and fades out as the visitor
+  // scrolls. Decided once per visit of the page.
+  const [introOn] = useState(() => typeof window !== "undefined" && !introAlreadySeen());
+  // How far the page scrolls before "Scroll ↓↓↓" is centred and
   // "keep scRolling" sits at the bottom; the work starts after that.
   const [introOffset, setIntroOffset] = useState(0);
   const introTextRef = useRef(null);
   const promptBodyRef = useRef(null);
-  const [promptFadeIn, setPromptFadeIn] = useState(false);
-  const endIntro = useCallback(() => {
-    setIntroActive(false);
-    // "Scroll ↓↓↓" fades in once; after that it follows the scroll directly.
-    setPromptFadeIn(true);
-    setTimeout(() => setPromptFadeIn(false), 800);
-  }, []);
+  const measuredSizeRef = useRef(null);
   const targetScrollRef = useRef(0);
   const currentScrollRef = useRef(0);
   const lastPaintedRef = useRef(0);
@@ -238,38 +227,44 @@ export default function Home() {
     };
   }, []);
 
-  // Desktop intro: "Scroll ↓↓↓" starts low on the screen (its last arrow just
+  // Intro: "Scroll ↓↓↓" starts low on the screen (its last arrow just
   // above the bottom edge, and never on top of the introduction) and rises to
   // its usual place, the centre; "keep scRolling" rises with it from below.
   useLayoutEffect(() => {
-    if (introMode !== "desktop") return undefined;
+    if (!introOn) return undefined;
+    // Phones change height as the address bar slides away while scrolling;
+    // re-measuring then would make "Scroll" jump. Only a new width (rotation,
+    // window resize) or a large height change counts.
+    const last = measuredSizeRef.current;
+    if (last && last.width === viewportSize.width && Math.abs(last.height - viewportSize.height) < 150) return undefined;
+    measuredSizeRef.current = viewportSize;
     const measure = () => {
-      const scroller = scrollerRef.current;
       const body = promptBodyRef.current;
       const textNode = introTextRef.current;
-      if (!scroller || !body || !textNode) return;
+      const stageHeight = body?.offsetParent?.clientHeight;
+      if (!body || !textNode || !stageHeight) return;
       // offsetTop ignores transforms: this is where the prompt rests.
       const restTop = body.offsetTop;
       const restBottom = restTop + body.offsetHeight;
-      const toBottom = scroller.clientHeight - INTRO_BOTTOM_MARGIN_PX - restBottom;
+      const toBottom = stageHeight - INTRO_BOTTOM_MARGIN_PX - restBottom;
       const clearOfText = textNode.offsetTop + textNode.offsetHeight + INTRO_MIN_GAP_PX - restTop;
       setIntroOffset(Math.max(0, Math.round(Math.max(toBottom, clearOfText))));
     };
     measure();
     document.fonts?.ready.then(measure).catch(() => {});
     return undefined;
-  }, [introMode, viewportSize]);
+  }, [introOn, viewportSize]);
 
   // Seen once the visitor has scrolled through it.
-  const introScroll = introMode === "desktop" ? introOffset : 0;
+  const introScroll = introOn ? introOffset : 0;
   useEffect(() => {
-    if (introMode === "desktop" && introOffset > 0 && smoothedScroll >= introOffset) rememberSeen();
-  }, [introMode, introOffset, smoothedScroll]);
+    if (introOn && introOffset > 0 && smoothedScroll >= introOffset) rememberSeen();
+  }, [introOn, introOffset, smoothedScroll]);
 
-  // Which project is under the pointer, for the nav bar (not during the intro).
-  useHoverProjectTracking(!introActive);
+  // Which project is under the pointer, for the nav bar.
+  useHoverProjectTracking();
 
-  // The work's own scroll position, after the desktop intro.
+  // The work's own scroll position, after the intro.
   const workScroll = Math.max(0, smoothedScroll - introScroll);
   const introLift = Math.max(0, introScroll - smoothedScroll);
   const introTextOpacity = introScroll ? clamp(1 - smoothedScroll / (introScroll * INTRO_FADE_SHARE), 0, 1) : 0;
@@ -283,15 +278,12 @@ export default function Home() {
       <Seo path="/" />
       {/* The introduction, for search engines and screen readers on every visit. */}
       <h1 className="visually-hidden">{SITE.intro}</h1>
-      {introActive && (
-        <HomeIntro text={SITE.intro} wordmarkSrc="/assets/keep%20scRolling.svg" frameRef={scrollerRef} onDone={endIntro} />
-      )}
-      <div className={`home-stage${introMode === "desktop" ? " home-stage-desktop-intro" : ""}`}>
-        {introMode === "desktop" && (
+      <div className="home-stage">
+        {introOn && (
           // Stays in place and fades to white (the h1 above carries the text).
           <p
             ref={introTextRef}
-            className="home-desktop-intro-text"
+            className="home-intro-text"
             aria-hidden="true"
             style={{
               opacity: introTextOpacity,
@@ -301,11 +293,8 @@ export default function Home() {
             {SITE.intro}
           </p>
         )}
-        <div
-          className={`home-scroll-prompt${promptFadeIn ? " home-scroll-prompt-enter" : ""}`}
-          style={{ opacity: introActive ? 0 : promptOpacity, ...stageShift }}
-        >
-          <div ref={promptBodyRef} className="text-3xl flex flex-col gap-6">
+        <div className="home-scroll-prompt" style={{ opacity: promptOpacity, ...stageShift }}>
+          <div ref={promptBodyRef} className="home-scroll-prompt-body flex flex-col">
             Scroll
             <div className="flex flex-col items-center">
               <span>↓</span>

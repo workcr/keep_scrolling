@@ -460,70 +460,6 @@ nav button.filter-mobile {
   text-transform: none;
 }
 
-/* Home intro (src/components/HomeIntro.jsx): sits under the nav, above the
-   stage, and is removed once its wordmark lands on the page's own. */
-.home-intro {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 66px;
-  bottom: 0;
-  z-index: 20;
-  overflow: hidden;
-  background: #ffffff;
-  touch-action: none;
-  overscroll-behavior: contain;
-}
-
-/* Figma: same style as the wordmark (size set in HomeIntro from the
-   wordmark's letter height), 0.9 line height, -3% tracking. */
-.home-intro-text {
-  position: absolute;
-  top: 0;
-  margin: 0;
-  padding: 0;
-  line-height: 0.9;
-  letter-spacing: -0.03em;
-  will-change: transform;
-}
-
-.home-intro-baseline {
-  display: inline-block;
-  width: 0;
-  height: 0;
-}
-
-/* A copy of .home-stage, so the intro's wordmark rests exactly where the
-   page's does. */
-.home-intro-stage {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 100dvh;
-  pointer-events: none;
-}
-
-.home-intro-stage .home-wordmark {
-  will-change: transform;
-}
-
-/* "Scroll ↓↓↓" after the intro: fades in with a small slide up. */
-.home-scroll-prompt-enter > * {
-  animation: home-prompt-in 0.7s ease-out both;
-}
-
-@keyframes home-prompt-in {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -537,8 +473,7 @@ nav button.filter-mobile {
 }
 
 /* Phones: Safari's floating address bar covers the bottom of the screen until
-   the page scrolls, and hid "keep scRolling" (and the intro's landing). Lift
-   it clear of the bar. The intro uses the same class, so both move together. */
+   the page scrolls, and hid "keep scRolling". Lift it clear of the bar. */
 @media (pointer: coarse) and (max-width: 820px) {
   .home-wordmark {
     --home-wordmark-bottom: 64px;
@@ -595,7 +530,7 @@ body::before {
 
 /* Home: the scroll runs under the header too (main has no top padding there),
    and "keep scRolling" is moved down by the header's height so it stays
-   exactly where it was. The intro's wordmark uses the same class. */
+   exactly where it was. */
 main:has(.home-scroll-container) {
   padding-top: 0;
 }
@@ -634,19 +569,6 @@ main:has(.home-scroll-container) {
 .project-share-options a:hover {
   background-color: var(--color-black, #000);
   color: var(--color-white, #fff);
-}
-
-/* Phones: the intro's lines stop at the header instead of passing under its
-   links (at phone size the two are close in size and read as a jumble). */
-.home-intro-clip {
-  position: absolute;
-  inset: 0;
-}
-
-@media (max-width: 1023px) {
-  .home-intro-clip {
-    clip-path: inset(66px 0 0 0);
-  }
 }
 
 /* Playground index (src/pages/PlaygroundPage.jsx): a project page whose
@@ -721,31 +643,42 @@ nav a {
   }
 }
 
-/* Desktop home, first visit (src/pages/Home.jsx): the introduction opens the
-   page under the header, in the same style as "Scroll", and fades to white as
-   the page scrolls. Same line height and tracking as the wordmark's Figma
-   style. */
+/* Home, first visit (src/pages/Home.jsx): the introduction opens the page
+   under the header, in the same style as "Scroll", and fades to white as the
+   page scrolls. Same line height and tracking as the wordmark's Figma style.
+   Left edge in line with "R——M" (the stage sits in the page's padding on
+   phones, so 16px lands on the header's 32px there). */
+.home-stage {
+  --home-intro-size: clamp(28px, 7.6vw, 40px);
+}
+
 @media (min-width: 1024px) {
   .home-stage {
     --home-intro-size: clamp(30px, 3.2vw, 72px);
   }
-
-  .home-scroll-prompt > div {
-    font-size: var(--home-intro-size);
-    line-height: 1;
-    gap: 0.2em;
-  }
 }
 
-.home-desktop-intro-text {
+.home-scroll-prompt-body {
+  font-size: var(--home-intro-size);
+  line-height: 1;
+  gap: 0.2em;
+}
+
+.home-intro-text {
   position: absolute;
-  top: 112px;
+  top: 88px;
   left: 16px;
   right: 16px;
   z-index: 2;
   margin: 0;
-  font-size: var(--home-intro-size, 30px);
+  font-size: var(--home-intro-size);
   line-height: 0.9;
   letter-spacing: -0.03em;
   will-change: opacity;
+}
+
+@media (min-width: 1024px) {
+  .home-intro-text {
+    top: 112px;
+  }
 }
