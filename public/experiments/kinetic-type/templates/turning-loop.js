@@ -7,7 +7,8 @@
  * Ported from a CSS 3D version (perspective, rotateY/rotateZ per line). The lines are
  * drawn as textured quads in WebGL with the same matrices, so the canvas, the PNG and
  * the MP4 match the CSS original; without WebGL an affine approximation is drawn.
- * Lengths are relative to the 1080 × 1350 reference frame.
+ * Lengths are relative to the 1080 × 1350 reference frame (191.8 px type, 0.85 leading,
+ * black on white, side captions); the defaults are a square, white-on-black variant.
  */
 (function (global) {
   'use strict';
@@ -16,15 +17,15 @@
   const REF_H = 1350;
 
   const DEFAULTS = Object.freeze({
-    text: 'I’ve Never\nBeen to\na Baile\nFunk\nin a State\nPrison\nin Rio\nde Janeiro',
-    caption: '*Imaginary Places* I’ve Never Been to *[01]*',
+    text: 'Matthew\nMark\nLuke\nJohn\nActs\nRomans\n1 Corinthians\n2 Corinthians\nGalatians\nEphesians\nPhilippians\nColossians\n1 Thessalonians\n2 Thessalonians\n1 Timothy\n2 Timothy\nTitus\nPhilemon\nHebrews\nJames\n1 Peter\n2 Peter\n1 John\n2 John\n3 John\nJude\nRevelation', // the 27 books of the New Testament
+    caption: '',
     width: 1080,
-    height: 1350,
+    height: 1080,
     fontFamily: 'Instrument Serif',
     fontWeight: 400,
     italic: true,
-    fontSize: 191.839 / REF_W, // × canvas width
-    leading: 0.85,             // × font size
+    fontSize: 120 / REF_W,     // × canvas width
+    leading: 1,                // × font size
     tracking: 0,               // em
     captionSize: 24 / REF_W,   // × canvas width; 0 hides the captions
     seconds: 15,               // loop length
@@ -36,8 +37,8 @@
     reach: 1.38,               // how far past the frame edge the turn completes, in lines
     ease: 2.2,                 // curve of the turn: 1 = linear, higher = holds flat longer
     perspective: 1600 / REF_W, // camera distance, × canvas width
-    background: '#ffffff',
-    color: '#000000',
+    background: '#000000',
+    color: '#ffffff',
   });
 
   const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -290,11 +291,42 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = p.o.background;
     ctx.fillRect(0, 0, p.W, p.H);
+    if (p.o.paintBackground) p.o.paintBackground(ctx, p.W, p.H); // an uploaded image or video, from app.js
     const list = layout(p, time);
     const G = initGL();
     if (G) { drawLinesGL(G, p, list); ctx.drawImage(G.canvas, 0, 0); } else drawLines2D(ctx, p, list);
     drawCaptions(ctx, p);
     ctx.restore();
+  }
+
+  // A brief for an AI coding agent that rebuilds this animation with these settings.
+  function prompt(o, p) {
+    const f = (v) => +v.toFixed(3);
+    const plus = (v) => (v < 0 ? `− ${f(-v)}` : `+ ${f(v)}`); // "+ 3" or "− 3"
+    const gap = p.extraGap > 0.001
+      ? ` A rising row also opens up: it moves down by ${f(p.extraGap)} px × k, and every row below it moves down by the same amount (accumulate it as you go down the column).`
+      : '';
+    return [
+      '## Motion: "Turning loop"',
+      'An endless column of lines scrolls up at a steady speed. Each line turns in 3D as it rises in at the bottom and keeps turning the same way as it leaves at the top, so only the middle lines face the camera. Seamless loop.',
+      '',
+      '### Column',
+      `- Lines: the text split on newlines, trimmed, empty lines dropped (${p.lines.length} lines), repeated forever. A line written in [brackets] uses the other style (${p.st.main ? 'roman' : 'italic'}); the rest are ${p.st.main ? 'italic' : 'roman'}. Lines never wrap.`,
+      `- Row pitch P = ${f(p.pitch)} px (font size ${f(p.fontSize)} px × ${o.leading}). Each line box is ${f(p.boxWidth)} px wide, left edge at x = ${f(p.boxLeft)} px, text centred in it; inside the P-tall box the glyphs are placed as CSS does (content area centred: baseline = (P − (ascent + descent)) / 2 + ascent, font-box ascent/descent).`,
+      `- Scroll: shift = (${o.passes} × ${p.lines.length} × P / ${o.seconds} s × t) mod (${p.lines.length} × P). Row j (integer) has y = j × P ${plus(p.phase)} − shift${gap ? ', plus the extra gap of the turning rows above it (below)' : ''}; it shows line (j − 1) mod ${p.lines.length}. Draw rows from j = floor((shift − 2.5P ${plus(-p.phase)}) / P) down until y > height + P.`,
+      '',
+      '### Turn',
+      `- Rise (bottom): k = clamp((y + P − (height − A)) / (A − B), 0, 1) ^ ${o.ease} with A = height/2 − P = ${f(p.turnFrom)} px and B = −${o.reach} × P = ${f(p.turnTo)} px.${gap}`,
+      `- Exit (top): q = clamp((A − y) / (A − B), 0, 1) ^ ${o.ease}, using the row\'s final y. Skip a row once q ≥ 0.999.`,
+      `- Each line box gets this CSS transform (transform-origin: 50% 0, i.e. top centre of the box), with the column having perspective ${f(o.perspective * p.W)} px and perspective-origin at the frame centre:`,
+      `  translate3d(0, y, 0) translate3d(${f(o.drift * p.W)}·k px, 0, 0) rotateY(${o.turn}·k deg) rotateZ(${o.tilt}·k deg) scale(1 − ${f(1 - o.shrink)}·k) translate3d(−${f(o.drift * p.W)}·q px, 0, 0) rotateY(−${o.turn}·q deg) rotateZ(−${o.tilt}·q deg) scale(1 − ${f(1 - o.shrink)}·q)`,
+      '- Rows are painted top to bottom with no depth test. CSS 3D on DOM elements is the simplest faithful build; on a canvas, draw each line as a texture on a quad with the same 4×4 matrices (e.g. WebGL) so the perspective is exact.',
+      '',
+      '### Captions',
+      o.caption && o.captionSize > 0
+        ? `- The caption "${o.caption.replace(/\*/g, '')}" (parts written in *asterisks* in the other style) at ${f(o.captionSize * p.W)} px, centred vertically, rotated −90° centred at x = ${f(55 / REF_W * p.W)} px and rotated +90° centred at x = ${f(1025 / REF_W * p.W)} px.`
+        : '- None.',
+    ].join('\n');
   }
 
   const secs = (d) => (v) => `${v.toFixed(d)}s`;
@@ -304,7 +336,7 @@
     id: 'turning-loop',
     name: 'Turning loop',
     description: 'An endless column of lines: each one turns in at the bottom and turns away at the top. Seamless loop.',
-    DEFAULTS, plan, renderAt,
+    DEFAULTS, plan, renderAt, prompt,
     altStyle: true, // needs the font's roman and italic
     lineCount: (p) => p.lines.length,
     panel: [

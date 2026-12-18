@@ -56,7 +56,7 @@ Formerly Kinetic List (`kinetic-list`, which redirects here). Started from
 `workcr/Graphic-Experiments` (`experiments/kinetic-list`). A set of kinetic
 typography templates with one shared panel, no libraries of their own. Each
 template in `templates/` registers itself in `window.KineticTemplates` with its
-defaults, `plan()`, a deterministic `renderAt(ctx, plan, t)` and a list of its
+defaults, `plan()`, a deterministic `renderAt(ctx, plan, t)`, `prompt()` and a list of its
 panel sections and controls (the contract is at the top of `app.js`);
 `app.js` builds the panel, playback, local autosave (per template) and export.
 To add a template, write `templates/<id>.js` and load it in `index.html`.
@@ -68,6 +68,16 @@ To add a template, write `templates/<id>.js` and load it in `index.html`.
   at the bottom and out at the top; a seamless loop. Ported from a CSS 3D
   version; the lines are textured quads in WebGL with the same matrices, so
   exports match it, with an affine 2D fallback without WebGL.
+
+Shared by all templates: a background image or video the visitor uploads (a
+blob: URL, never uploaded or saved; `app.js` hands templates a
+`paintBackground(ctx, w, h)` to call after filling the background colour, and
+a video is seeked to each frame's time on export), and "Copy prompt for your
+AI agent", a brief built from the current settings plus the template's own
+`prompt(o, plan)` with its motion formulas, for rebuilding the animation in
+code. The defaults of the two templates share text, font and size, with
+inverted colours; the poster shows both side by side (each rendered at
+1080 × 2160 and scaled into one half).
 
 MP4 is encoded frame by frame with WebCodecs and the vendored mp4-muxer from
 `../liquid-glass/vendor/`; browsers without an H.264 encoder record WebM in
