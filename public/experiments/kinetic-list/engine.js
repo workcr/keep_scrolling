@@ -24,7 +24,7 @@
   const SCROLL = SCROLL_RAW.map((v) => v / SCROLL_RAW[SCROLL_RAW.length - 1]);
 
   const DEFAULTS = Object.freeze({
-    text: 'Tom Johnson\nTerry Tempest Williams\nRobin Wall Kimmerer\nElizaveta Porodina\nCho Gi-Seok\nBjarke Ingels\nPhilip-Daniel Ducasse\nCasper Kofi\nRobin Givhan\nArianna Lago\nPaola Antonelli\nLena C. Emery\nCharlie Engman\nCamila Falquez\nAna Margarita Flores\nThéo de Gueltzl\nZachary Handley\nDavid George Haskell\nFerris Jabr\nAnnie Lai\nJanine Benyus\nMarisol Mendez\nStefanie Moshammer\nZoë Schlanger\nBharat Sikka\nSuzanne Simard\nEugenia Skvarska\nBen Toms\nLina Zangers',
+    text: 'Matthew\nMark\nLuke\nJohn\nActs\nRomans\n1 Corinthians\n2 Corinthians\nGalatians\nEphesians\nPhilippians\nColossians\n1 Thessalonians\n2 Thessalonians\n1 Timothy\n2 Timothy\nTitus\nPhilemon\nHebrews\nJames\n1 Peter\n2 Peter\n1 John\n2 John\n3 John\nJude\nRevelation', // the 27 books of the New Testament
     width: 1080,
     height: 1440,
     fontFamily: 'Octagrid CR',
