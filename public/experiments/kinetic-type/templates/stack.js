@@ -32,8 +32,8 @@
     fontWeight: 400,
     italic: true,
     fontSize: 120 / 1080, // × canvas width
-    lineHeight: 1.38,     // × font size
-    tracking: -0.01,      // em
+    lineHeight: 1,        // × font size
+    tracking: 0,          // em
     wrapWidth: 0.92,      // × canvas width
     build: 0,             // lines that grow in before the scroll; 0 = as many as fill the frame
     order: 'mixed',       // mixed | down | up | random

@@ -75,9 +75,10 @@ blob: URL, never uploaded or saved; `app.js` hands templates a
 a video is seeked to each frame's time on export), and "Copy prompt for your
 AI agent", a brief built from the current settings plus the template's own
 `prompt(o, plan)` with its motion formulas, for rebuilding the animation in
-code. The defaults of the two templates share text, font and size, with
-inverted colours; the poster video plays one full run of Grow & scroll,
-then 7.5 s (one pass) of Turning loop, at 1080 × 1080.
+code. The defaults of the two templates share text, font, size, line height
+(1.00) and tracking (0), with inverted colours; the poster video runs both on one clock at
+1080 × 1080 and cuts between them mid-motion every 0.7–1.5 s (9.2 s,
+the length of one Grow & scroll run).
 
 MP4 is encoded frame by frame with WebCodecs and the vendored mp4-muxer from
 `../liquid-glass/vendor/`; browsers without an H.264 encoder record WebM in
