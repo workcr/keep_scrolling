@@ -49,3 +49,26 @@ the site:
   `boot.js` stops p5.js fetching translations from jsDelivr.
 
 The two copies are now separate. Port fixes in either direction by hand.
+
+## Kinetic List (`kinetic-list`)
+
+Copied from `workcr/Graphic-Experiments` (`experiments/kinetic-list`). A
+canvas 2D template, no libraries of its own: `engine.js` draws any frame from
+the settings and a time (the insert, glyph and scroll curves are tables
+measured frame by frame from a 30 fps reference), `app.js` is the panel,
+playback, local autosave and export. MP4 is encoded frame by frame with
+WebCodecs and the vendored mp4-muxer from `../liquid-glass/vendor/`;
+browsers without an H.264 encoder record WebM in real time. `?render` hides
+the interface and `?s=<url-encoded JSON>` sets any option, for offline frame
+capture through `window.KINETIC.renderAt(t)`.
+
+The two copies are separate; port fixes by hand.
+
+Fonts: Octagrid (Thin to Medium, from the site's `assets/fonts`), eleven
+Google Fonts in `fonts/`, or an upload. The Google Fonts come with every
+weight and italic they have, Latin subset, woff2 (one variable file per style
+where the font is variable), and each family's `-OFL.txt` licence. The CSP
+blocks fonts.googleapis.com, so they are served from here, and a file loads
+only when its weight or italic is first used. To add a Google Font, save its
+Latin woff2 files and OFL.txt in `fonts/` and add its faces to `LIBRARY` in
+`app.js`.
