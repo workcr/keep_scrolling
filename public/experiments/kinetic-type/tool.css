@@ -1,4 +1,4 @@
-/* Shared Playground look (mirrors liquid-glass/tool.css) plus Kinetic List additions. */
+/* Shared Playground look (mirrors liquid-glass/tool.css) plus Kinetic Type Animation additions. */
 @font-face { font-family: Octagrid; src: url("../../assets/fonts/OctagridCR-Regular.woff") format("woff"); font-display: swap; }
 @font-face { font-family: "Octagrid CR"; src: url("../../assets/fonts/OctagridCR-Regular.woff") format("woff"); font-display: block; }
 :root { --ks-rule: #e3e3e3; --ks-muted: #6b6b6b; --ks-track: #cfcfcf; --ks-ease: cubic-bezier(0.23, 1, 0.32, 1); --ks-gutter: 16px; --ks-panel-width: 368px; }
@@ -66,8 +66,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: #000 solid 2p
 @media (hover: hover) { .ks-download:hover { background: #fff; color: #000; } }
 .ks-status { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ks-rule); color: var(--ks-muted); font-variant-numeric: tabular-nums; }
 
-/* Kinetic List additions */
+/* Kinetic Type Animation additions */
 .ks-textarea { display: block; width: 100%; min-height: 220px; padding: 12px 14px; border: 1px solid #000; border-radius: 18px; background: #fff; color: #000; font: inherit; line-height: 20px; resize: vertical; }
+.ks-text-input { display: block; width: 100%; min-height: 36px; padding: 0 14px; border: 1px solid #000; border-radius: 18px; background: #fff; color: #000; font: inherit; }
+.ks-template-note { margin-top: 8px; color: var(--ks-muted); }
 .ks-color-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 36px; border-bottom: 1px solid var(--ks-rule); }
 .ks-color { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .ks-color input[type="color"] { width: 28px; height: 28px; padding: 0; border: 1px solid #000; border-radius: 50%; background: none; cursor: pointer; overflow: hidden; }
@@ -82,7 +84,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: #000 solid 2p
   .ks-app { display: block; height: auto; }
   .ks-stage { position: sticky; top: 0; z-index: 2; height: min(64dvh, 120vw); padding: 12px; background: #fff; border-bottom: 1px solid var(--ks-rule); }
   .ks-panel { order: 0; overflow: visible; border-right: 0; padding-top: 20px; }
-  button, input[type="number"], .ks-download, .ks-pill-select select { min-height: 44px; }
+  button, input[type="number"], .ks-text-input, .ks-download, .ks-pill-select select { min-height: 44px; }
   .ks-pill-select { border-radius: 22px; }
   .ks-control-row { min-height: 48px; grid-template-columns: minmax(0, 1fr) 40% 44px; }
 }

@@ -1,6 +1,6 @@
-import { useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import Seo from "../components/Seo";
-import { findExperiment } from "../playground";
+import { findExperiment, findRenamedExperiment } from "../playground";
 import { SITE } from "../site";
 import NotFound from "./NotFound";
 
@@ -11,7 +11,10 @@ const base = import.meta.env.BASE_URL;
 export default function PlaygroundExperimentPage() {
   const { slug } = useParams();
   const experiment = findExperiment(slug);
-  if (!experiment) return <NotFound />;
+  if (!experiment) {
+    const renamed = findRenamedExperiment(slug);
+    return renamed ? <Navigate to={`/playground/${renamed.slug}`} replace /> : <NotFound />;
+  }
 
   return (
     <section className="playground-experiment">

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import PlaygroundExperimentPage from "./pages/PlaygroundExperimentPage";
 import PlaygroundPage from "./pages/PlaygroundPage";
-import { EXPERIMENTS, findExperiment, playgroundFeedItems, withPlaygroundItems } from "./playground";
+import { EXPERIMENTS, findExperiment, findRenamedExperiment, playgroundFeedItems, withPlaygroundItems } from "./playground";
 
 const publicDir = path.resolve(__dirname, "../public");
 
@@ -78,6 +78,14 @@ describe("playground registry", () => {
   it("finds experiments by slug", () => {
     expect(findExperiment("liquid-glass").title).toBe("Surface Refractive Metaballs");
     expect(findExperiment("nope")).toBeNull();
+  });
+
+  it("sends renamed slugs to the experiment's new address", () => {
+    expect(findExperiment("kinetic-list")).toBeNull();
+    expect(findRenamedExperiment("kinetic-list").slug).toBe("kinetic-type");
+    expect(findRenamedExperiment("liquid-glass")).toBeNull();
+    const slugs = EXPERIMENTS.map((experiment) => experiment.slug);
+    EXPERIMENTS.flatMap((experiment) => experiment.previousSlugs || []).forEach((old) => expect(slugs).not.toContain(old));
   });
 });
 

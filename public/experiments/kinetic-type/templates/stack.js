@@ -1,7 +1,8 @@
-/* Kinetic List — deterministic renderer.
+/* Kinetic Type Animation — "Grow & scroll" template.
  * Lines of text grow into a centred stack one insert at a time, then the whole text scrolls off the top.
- * Motion curves were measured frame by frame from a 30 fps reference (see README.md).
+ * Motion curves were measured frame by frame from a 30 fps reference.
  * renderAt(ctx, plan, t) draws one frame for any time t; nothing depends on wall-clock time.
+ * The template contract (id, name, DEFAULTS, plan, renderAt, panel) is described in ../app.js.
  */
 (function (global) {
   'use strict';
@@ -200,5 +201,37 @@
     ctx.restore();
   }
 
-  global.KineticList = { DEFAULTS, plan, renderAt, insertOrder };
+  const ORDERS = [['Mixed (first, last, then between)', 'mixed'], ['Centre (each new line in the middle)', 'centre'],
+    ['Top down', 'down'], ['Bottom up', 'up'], ['Random', 'random']];
+  const secs = (d) => (v) => `${v.toFixed(d)}s`;
+
+  const template = {
+    id: 'stack',
+    name: 'Grow & scroll',
+    description: 'Lines grow into a centred stack one at a time, then the whole text scrolls away.',
+    DEFAULTS, plan, renderAt, insertOrder,
+    lineCount: (p) => p.items.length,
+    panel: [
+      { title: 'Text', open: true, detail: (p) => `${p.items.length} ${p.items.length === 1 ? 'line' : 'lines'}`, controls: [
+        { type: 'textarea', key: 'text', label: 'Each line grows in on its own. Use | to break a line without splitting it.' },
+      ] },
+      { title: 'Type', detail: (p) => `${Math.round(p.fontSize)} px`, reset: ['fontSize', 'lineHeight', 'tracking', 'wrapWidth'], controls: [
+        { type: 'font' },
+        { type: 'slider', key: 'fontSize', label: 'Size', min: 0.03, max: 0.2, step: 0.001, fmt: (v, s) => `${Math.round(v * s.width)}` },
+        { type: 'slider', key: 'lineHeight', label: 'Line height', min: 0.8, max: 2, step: 0.01, fmt: (v) => v.toFixed(2) },
+        { type: 'slider', key: 'tracking', label: 'Tracking', min: -0.08, max: 0.1, step: 0.001, fmt: (v) => v.toFixed(3) },
+        { type: 'slider', key: 'wrapWidth', label: 'Wrap width', min: 0.3, max: 1, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` },
+      ] },
+      { title: 'Motion', detail: (p) => `${p.duration.toFixed(1)} s`, reset: ['build', 'order', 'interval', 'hold', 'scrollDuration', 'endHold'], controls: [
+        { type: 'slider', key: 'build', label: 'Lines that grow in', min: 0, max: 20, step: 1, fmt: (v, s, p) => (v ? String(v) : `Auto · ${p.build}`) },
+        { type: 'select', key: 'order', label: 'Insert order', options: ORDERS },
+        { type: 'slider', key: 'interval', label: 'Insert every', min: 0.2, max: 1.5, step: 0.01, fmt: secs(2) },
+        { type: 'slider', key: 'hold', label: 'Hold before scroll', min: 0, max: 3, step: 0.01, fmt: secs(2) },
+        { type: 'slider', key: 'scrollDuration', label: 'Scroll duration', min: 1, max: 10, step: 0.1, fmt: secs(1) },
+        { type: 'slider', key: 'endHold', label: 'Hold at end', min: 0, max: 2, step: 0.05, fmt: secs(2) },
+        { type: 'button', label: 'Shuffle random order', patch: () => ({ order: 'random', seed: Math.floor(Math.random() * 1e6) }) },
+      ] },
+    ],
+  };
+  (global.KineticTemplates = global.KineticTemplates || []).push(template);
 })(window);

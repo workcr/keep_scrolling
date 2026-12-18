@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kinetic List — Playground</title>
-  <!-- Shown inside /playground/kinetic-list; the page itself is not indexed. -->
+  <title>Kinetic Type Animation — Playground</title>
+  <!-- Shown inside /playground/kinetic-type; the page itself is not indexed. -->
   <meta name="robots" content="noindex">
-  <link rel="canonical" href="https://keep-scrolling.com/playground/kinetic-list">
+  <link rel="canonical" href="https://keep-scrolling.com/playground/kinetic-type">
   <link rel="preload" href="../../assets/fonts/OctagridCR-Regular.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="tool.css?v=20261219">
+  <link rel="stylesheet" href="tool.css?v=20261220">
 </head>
 <body>
   <div class="ks-app">
     <main class="ks-stage" aria-label="Preview">
       <div class="ks-canvas-wrap" id="canvas-wrap">
-        <canvas id="canvas" width="1080" height="1440" aria-label="Animated stack of text"></canvas>
+        <canvas id="canvas" width="1080" height="1440" aria-label="Animated text"></canvas>
       </div>
       <div class="ks-transport" role="group" aria-label="Playback">
         <button type="button" id="play">Pause</button>
@@ -25,14 +25,16 @@
     </main>
     <aside class="ks-panel" id="panel" aria-label="Controls">
       <header class="ks-header">
-        <h1 class="ks-title">Kinetic List</h1>
-        <p class="ks-intro">Lines of text grow into a stack one at a time, then the text scrolls away. Type your own text, tune the timing, then save an MP4 or a PNG.</p>
+        <h1 class="ks-title">Kinetic Type Animation</h1>
+        <p class="ks-intro">Pick a template, type your own text, tune the type and timing, then save an MP4 or a PNG.</p>
       </header>
     </aside>
   </div>
   <!-- mp4-muxer 5.2.2 (MIT), shared with Surface Refractive Metaballs. -->
   <script src="../liquid-glass/vendor/mp4-muxer.js"></script>
-  <script src="engine.js?v=20261219"></script>
-  <script src="app.js?v=20261219"></script>
+  <!-- Each template registers itself in window.KineticTemplates; the first is the default. -->
+  <script src="templates/stack.js?v=20261220"></script>
+  <script src="templates/turning-loop.js?v=20261220"></script>
+  <script src="app.js?v=20261220"></script>
 </body>
 </html>
