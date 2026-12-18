@@ -50,19 +50,32 @@ the site:
 
 The two copies are now separate. Port fixes in either direction by hand.
 
-## Kinetic List (`kinetic-list`)
+## Kinetic Type Animation (`kinetic-type`)
 
-Copied from `workcr/Graphic-Experiments` (`experiments/kinetic-list`). A
-canvas 2D template, no libraries of its own: `engine.js` draws any frame from
-the settings and a time (the insert, glyph and scroll curves are tables
-measured frame by frame from a 30 fps reference), `app.js` is the panel,
-playback, local autosave and export. MP4 is encoded frame by frame with
-WebCodecs and the vendored mp4-muxer from `../liquid-glass/vendor/`;
-browsers without an H.264 encoder record WebM in real time. `?render` hides
-the interface and `?s=<url-encoded JSON>` sets any option, for offline frame
-capture through `window.KINETIC.renderAt(t)`.
+Formerly Kinetic List (`kinetic-list`, which redirects here). Started from
+`workcr/Graphic-Experiments` (`experiments/kinetic-list`). A set of kinetic
+typography templates with one shared panel, no libraries of their own. Each
+template in `templates/` registers itself in `window.KineticTemplates` with its
+defaults, `plan()`, a deterministic `renderAt(ctx, plan, t)` and a list of its
+panel sections and controls (the contract is at the top of `app.js`);
+`app.js` builds the panel, playback, local autosave (per template) and export.
+To add a template, write `templates/<id>.js` and load it in `index.html`.
 
-The two copies are separate; port fixes by hand.
+- `stack.js`, Grow & scroll: lines grow into a centred stack, then scroll
+  away; the insert, glyph and scroll curves are tables measured frame by frame
+  from a 30 fps reference.
+- `turning-loop.js`, Turning loop: an endless column where each line turns in
+  at the bottom and out at the top; a seamless loop. Ported from a CSS 3D
+  version; the lines are textured quads in WebGL with the same matrices, so
+  exports match it, with an affine 2D fallback without WebGL.
+
+MP4 is encoded frame by frame with WebCodecs and the vendored mp4-muxer from
+`../liquid-glass/vendor/`; browsers without an H.264 encoder record WebM in
+real time. `?render` hides the interface and `?s=<url-encoded JSON>` sets any
+option (`template` picks the template), for offline frame capture through
+`window.KINETIC.renderAt(t)`.
+
+The Graphic-Experiments copy has only Grow & scroll and is no longer synced.
 
 Fonts: Octagrid (Thin to Medium, from the site's `assets/fonts`), eleven
 Google Fonts in `fonts/`, or an upload. The Google Fonts come with every

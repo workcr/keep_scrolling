@@ -8,6 +8,9 @@ ServerSignature Off
 # Never serve dotfiles (.git, .env, .DS_Store, ...) except .well-known.
 RedirectMatch 404 /\.(?!well-known/)
 
+# Renamed Playground experiments (src/playground.js previousSlugs).
+RedirectMatch 301 ^(/staging)?/playground/kinetic-list/?$ $1/playground/kinetic-type
+
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"

@@ -7,17 +7,19 @@
 // docs/PLAYGROUND.md) and add an entry here. The newest goes first.
 export const EXPERIMENTS = [
   {
-    slug: "kinetic-list",
-    title: "Kinetic List",
+    slug: "kinetic-type",
+    // Old addresses that still lead here.
+    previousSlugs: ["kinetic-list"],
+    title: "Kinetic Type Animation",
     year: "2026",
-    summary: "Type any text and watch it grow into a stack line by line, then scroll away.",
+    summary: "Pick a kinetic type template, type any text and export it as a video.",
     description:
-      "A kinetic typography template: lines of text grow into a centred stack one at a time, then the whole text scrolls off. Type your own text, tune size, timing, insert order, format and colours, then export an MP4 or a PNG.",
-    tags: ["Canvas", "Typography", "Motion"],
-    src: "experiments/kinetic-list/index.html",
-    poster: "experiments/kinetic-list/poster.webp",
-    posterVideo: "experiments/kinetic-list/poster.mp4",
-    shareImage: "experiments/kinetic-list/poster.jpg",
+      "Kinetic typography templates: lines that grow into a stack and scroll away, or an endless column where each line turns in and out in 3D. Type your own text, pick a font, tune size, timing, format and colours, then export an MP4 or a PNG.",
+    tags: ["Canvas", "WebGL", "Typography", "Motion"],
+    src: "experiments/kinetic-type/index.html",
+    poster: "experiments/kinetic-type/poster.webp",
+    posterVideo: "experiments/kinetic-type/poster.mp4",
+    shareImage: "experiments/kinetic-type/poster.jpg",
     posterAlt: "A centred stack of white Octagrid text on black listing books of the New Testament, from Matthew to 1 Corinthians"
   },
   {
@@ -91,6 +93,11 @@ export const PLAYGROUND = {
 
 export function findExperiment(slug) {
   return EXPERIMENTS.find((experiment) => experiment.slug === slug) || null;
+}
+
+// The experiment a renamed slug now belongs to, if any.
+export function findRenamedExperiment(slug) {
+  return EXPERIMENTS.find((experiment) => (experiment.previousSlugs || []).includes(slug)) || null;
 }
 
 // Feed items in the shape the home page and gallery use for sheet rows, with
