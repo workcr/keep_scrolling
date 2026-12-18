@@ -1,12 +1,14 @@
 /* Kinetic Type Animation — editor UI, playback and export for every template.
  *
  * A template (templates/*.js) registers itself in window.KineticTemplates as
- *   { id, name, description, DEFAULTS, plan(ctx, state), renderAt(ctx, plan, t), panel, altStyle? }
+ *   { id, name, description, DEFAULTS, plan(ctx, state), renderAt(ctx, plan, t), prompt(o, plan), panel, altStyle? }
  * DEFAULTS must include width, height, background, color, fontFamily, fontWeight, italic.
  * plan() returns at least { duration }; renderAt() draws the frame for time t, deterministically.
  * panel lists the template's own sections: { title, open?, detail(plan, state)?, reset?: [keys], controls }
  * with controls of type textarea | input | slider | select | font | button (see buildControl).
  * altStyle: the template sets some text in the font's other style, so both are loaded.
+ * renderAt must call state.paintBackground(ctx, w, h), when given, right after filling the
+ * background colour (the visitor's image or video). prompt() describes the motion for an AI agent.
  * The Template picker, Canvas (format, colours) and Export sections are shared.
  */
 (function () {
@@ -164,7 +166,7 @@
   let playing = !isRender && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let recording = false;
   let listeners = [];
-  const ui = { fontStatus: null, templateSelect: null, exp: null };
+  const ui = { fontStatus: null, templateSelect: null, exp: null, mediaMessage: '' };
   const refresh = () => listeners.forEach((fn) => fn());
 
   const save = () => {
@@ -180,10 +182,82 @@
     } catch (e) { /* storage unavailable */ }
   };
 
+  // ---------- background image or video ----------
+  // The visitor's own file, drawn behind the text. It stays in this browser (a blob:
+  // URL) and is not saved between visits. A video follows the animation's clock.
+  const media = { kind: null, el: null, url: '', name: '', fit: 'cover' };
+  function paintBackground(c, W, H) {
+    const m = media.el;
+    if (!m) return;
+    const w = media.kind === 'video' ? m.videoWidth : m.naturalWidth;
+    const h = media.kind === 'video' ? m.videoHeight : m.naturalHeight;
+    if (!w || !h || (media.kind === 'video' && m.readyState < 2)) return;
+    const s = media.fit === 'cover' ? Math.max(W / w, H / h) : Math.min(W / w, H / h);
+    c.drawImage(m, (W - w * s) / 2, (H - h * s) / 2, w * s, h * s);
+  }
+  function clearMedia() {
+    if (media.kind === 'video') { media.el.pause(); media.el.removeAttribute('src'); media.el.load(); }
+    if (media.url) URL.revokeObjectURL(media.url);
+    Object.assign(media, { kind: null, el: null, url: '', name: '' });
+  }
+  async function loadMedia(file) {
+    const kind = /^video\//.test(file.type) ? 'video' : /^image\//.test(file.type) ? 'image' : null;
+    if (!kind) throw new Error(`Not an image or video: ${file.type || file.name}`);
+    const url = URL.createObjectURL(file);
+    let m;
+    try {
+      if (kind === 'video') {
+        m = document.createElement('video');
+        Object.assign(m, { muted: true, defaultMuted: true, loop: true, playsInline: true, preload: 'auto' });
+        await new Promise((resolve, reject) => {
+          m.addEventListener('loadeddata', resolve, { once: true });
+          m.addEventListener('error', () => reject(new Error('This browser cannot play that video.')), { once: true });
+          m.src = url;
+        });
+        m.addEventListener('seeked', () => { if (!recording && media.el === m) draw(); });
+      } else {
+        m = new Image();
+        m.src = url;
+        await m.decode();
+      }
+    } catch (e) { URL.revokeObjectURL(url); throw e; }
+    clearMedia();
+    Object.assign(media, { kind, el: m, url, name: file.name });
+    rebuild();
+  }
+  const videoTime = (t) => { const d = media.el.duration; return Number.isFinite(d) && d > 0 ? t % d : 0; };
+  // Preview: the video plays with the animation and is re-aligned when it drifts or the time jumps.
+  function syncVideo() {
+    if (media.kind !== 'video' || recording) return;
+    const v = media.el;
+    const target = videoTime(time);
+    if (playing) {
+      if (v.paused) v.play().catch(() => {});
+      if (Math.abs(v.currentTime - target) > 0.25) v.currentTime = target;
+    } else {
+      if (!v.paused) v.pause();
+      if (Math.abs(v.currentTime - target) > 0.04) v.currentTime = target;
+    }
+  }
+  // Export: the exact video frame for time t.
+  function seekVideo(t) {
+    if (media.kind !== 'video') return Promise.resolve();
+    const v = media.el;
+    v.pause();
+    const target = videoTime(t);
+    if (Math.abs(v.currentTime - target) < 1e-3) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => { clearTimeout(timer); v.removeEventListener('seeked', done); resolve(); };
+      const timer = setTimeout(done, 3000);
+      v.addEventListener('seeked', done);
+      v.currentTime = target;
+    });
+  }
+
   // Templates that use both styles need to know whether the font has the other one.
   function planInput() {
     const info = fontInfo(state.fontFamily);
-    return { ...state, altItalicAvailable: info ? (state.italic ? hasRoman(info) : hasItalic(info)) : false };
+    return { ...state, paintBackground, altItalicAvailable: info ? (state.italic ? hasRoman(info) : hasItalic(info)) : false };
   }
   function rebuild() {
     if (canvas.width !== state.width || canvas.height !== state.height) {
@@ -201,6 +275,7 @@
   }
   function set(patch) { state = { ...state, ...patch }; save(); rebuild(); }
   function draw() {
+    syncVideo();
     try { tpl.renderAt(ctx, current, time); } catch (e) { console.error(`Template "${tpl.id}" failed to draw`, e); }
     updateTransport();
   }
@@ -444,8 +519,46 @@
     const swap = el('button', 'ks-block-button', 'Swap colours'); swap.type = 'button';
     swap.addEventListener('click', () => set({ background: state.color, color: state.background }));
     canvasSec.appendChild(swap);
+    mediaControl(canvasSec);
 
     buildExport();
+  }
+
+  function mediaControl(parent) {
+    const f = el('div', 'ks-field'); f.style.marginTop = '16px';
+    const l = el('div', 'ks-field-label', 'Background image or video');
+    const row = el('div', 'ks-upload-row');
+    const input = Object.assign(el('input', 'ks-file-input'), { type: 'file', accept: 'image/*,video/*' });
+    const up = el('button', null, 'Upload'); up.type = 'button';
+    up.addEventListener('click', () => input.click());
+    const name = el('span', 'ks-upload-name', '');
+    const remove = el('button', 'ks-link-button', 'Remove'); remove.type = 'button';
+    remove.addEventListener('click', () => { clearMedia(); rebuild(); });
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      ui.mediaMessage = 'Loading…'; refresh();
+      try {
+        await loadMedia(file);
+        ui.mediaMessage = '';
+      } catch (e) {
+        console.error('Background upload failed', e);
+        ui.mediaMessage = /browser|image or video/.test(e.message || '') ? e.message : 'That file could not be read.';
+      }
+      refresh();
+    });
+    row.append(up, name, remove);
+    f.append(l, input, row);
+    parent.appendChild(f);
+    const fit = select(parent, 'Background fit', [['Fill the frame (crop)', 'cover'], ['Fit inside the frame', 'contain']], () => media.fit, (v) => { media.fit = v; draw(); });
+    const note = el('div', 'ks-meta', 'Your file stays in this browser and is not saved between visits. A video plays muted and loops with the animation.');
+    parent.appendChild(note);
+    listeners.push(() => {
+      name.textContent = ui.mediaMessage || media.name;
+      remove.hidden = !media.el;
+      fit.disabled = !media.el;
+    });
   }
 
   let switching = 0;
@@ -481,6 +594,33 @@
     status.setAttribute('role', 'status');
     exp.appendChild(status);
     ui.exp = { videoBtn, pngBtn, out, status };
+
+    // A brief an AI coding agent can follow to rebuild this animation with these settings.
+    const ai = el('div', 'ks-field'); ai.style.marginTop = '16px';
+    const aiLabel = el('div', 'ks-field-label', 'Rebuild it in code');
+    const aiBtn = el('button', 'ks-block-button', 'Copy prompt for your AI agent'); aiBtn.type = 'button';
+    const aiStatus = el('div', 'ks-meta', 'A detailed brief with your text, type, timing and the motion formulas. Paste it into your AI coding agent to reproduce the animation.');
+    aiStatus.setAttribute('role', 'status');
+    const aiText = Object.assign(el('textarea', 'ks-textarea'), { readOnly: true, hidden: true, spellcheck: false });
+    aiText.setAttribute('aria-label', 'Prompt for your AI agent');
+    aiBtn.addEventListener('click', async () => {
+      const text = agentPrompt();
+      aiText.value = text;
+      const copied = `Copied (${text.length.toLocaleString()} characters). Paste it into your AI agent.`;
+      try {
+        await navigator.clipboard.writeText(text);
+        aiText.hidden = true;
+        aiStatus.textContent = copied;
+        return;
+      } catch (e) { /* no clipboard permission here: try the selection, then let the visitor copy */ }
+      aiText.hidden = false;
+      aiText.focus(); aiText.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      aiStatus.textContent = ok ? copied : 'Copying was blocked; the prompt is selected below. Copy it with Cmd+C or Ctrl+C.';
+    });
+    ai.append(aiLabel, aiBtn, aiStatus, aiText);
+    exp.appendChild(ai);
     pngBtn.addEventListener('click', () => {
       canvas.toBlob((b) => { if (b) offerDownload(b, `${fileBase()}-${stamp()}.png`); else status.textContent = 'PNG export failed.'; }, 'image/png');
     });
@@ -492,6 +632,47 @@
       }
       await recordRealtime();
     });
+  }
+
+  function agentPrompt() {
+    const p = current;
+    const o = p.o || state;
+    const info = fontInfo(state.fontFamily);
+    const font = isCustom(state.fontFamily)
+      ? `a font the user uploaded ("${uploadedName}"); ask them for the file`
+      : state.fontFamily === 'Octagrid CR'
+        ? 'Octagrid CR (keep-scrolling.com\'s own typeface, not freely available); ask the user for the files or pick a similar geometric sans'
+        : `${state.fontFamily}${info ? ', from Google Fonts (SIL Open Font License)' : ''}`;
+    const settings = Object.fromEntries(Object.entries(state).filter(([k]) => k !== 'groups'));
+    return [
+      '# Recreate this kinetic type animation',
+      `Build a self-contained web page (HTML, CSS and plain JavaScript, no build step) that plays the animation below in a ${state.width} × ${state.height} px frame, scaled to fit the window, and loops it. It was made with the "${tpl.name}" template of Kinetic Type Animation (https://keep-scrolling.com/playground/kinetic-type).`,
+      '',
+      '## Requirements',
+      '- Drive everything from one function renderAt(t) that draws the frame for time t in seconds, so playback, scrubbing and frame-by-frame video export give identical frames. No wall-clock timers or CSS transitions for the motion.',
+      `- Loop length: ${p.duration.toFixed(3)} s.`,
+      '- Load the font before drawing the first frame.',
+      '- Optional: export an MP4 by stepping renderAt through every frame at 30 or 60 fps (WebCodecs plus an MP4 muxer).',
+      '',
+      '## Look',
+      `- Frame ${state.width} × ${state.height} px, background ${state.background}, text ${state.color}.`,
+      `- Font: ${font}; weight ${state.fontWeight}, ${state.italic ? 'italic' : 'roman'}; letter spacing ${(state.tracking || 0)} em.`,
+      media.el
+        ? `- Behind the text, over the background colour: the user's ${media.kind} "${media.name}" (ask them for it), centred and scaled to ${media.fit === 'cover' ? 'cover the frame, cropping the overflow' : 'fit inside the frame'}.${media.kind === 'video' ? ' The video is muted and loops; its time is t modulo its duration.' : ''}`
+        : '- No background image or video.',
+      '',
+      '## Text',
+      '```',
+      state.text,
+      '```',
+      '',
+      tpl.prompt ? tpl.prompt(o, p) : '',
+      '',
+      '## All settings (JSON, sizes relative to the frame width where noted in the tool)',
+      '```json',
+      JSON.stringify(settings, null, 2),
+      '```',
+    ].join('\n');
   }
 
   const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
@@ -546,6 +727,7 @@
     try {
       for (let i = 0; i < total && !failure; i++) {
         time = Math.min(i / fps, current.duration);
+        await seekVideo(time);
         draw();
         fctx.fillStyle = state.background; fctx.fillRect(0, 0, w, h);
         fctx.drawImage(canvas, 0, 0);
@@ -560,7 +742,7 @@
       encoder.close();
       if (failure) throw failure;
       muxer.finalize();
-    } finally { setBusy(false); }
+    } finally { setBusy(false); syncVideo(); }
     const blob = new Blob([target.buffer], { type: 'video/mp4' });
     status.textContent = summary(blob, 'mp4', w, h);
     offerDownload(blob, `${fileBase()}-${w}x${h}-${stamp()}.mp4`);
@@ -584,6 +766,7 @@
     const stopped = new Promise((r) => { rec.onstop = r; });
     setBusy(true);
     const total = Math.ceil(current.duration * fps);
+    if (media.kind === 'video') { media.el.currentTime = 0; media.el.play().catch(() => {}); }
     rec.start();
     const t0 = performance.now();
     for (let i = 0; i <= total; i++) {
@@ -598,6 +781,7 @@
     await stopped;
     track.stop();
     setBusy(false);
+    syncVideo();
     const blob = new Blob(chunks, { type: mime || 'video/webm' });
     status.textContent = summary(blob, ext, state.width, state.height);
     offerDownload(blob, `${fileBase()}-${state.width}x${state.height}-${stamp()}.${ext}`);

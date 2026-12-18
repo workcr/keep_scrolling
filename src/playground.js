@@ -14,13 +14,13 @@ export const EXPERIMENTS = [
     year: "2026",
     summary: "Pick a kinetic type template, type any text and export it as a video.",
     description:
-      "Kinetic typography templates: lines that grow into a stack and scroll away, or an endless column where each line turns in and out in 3D. Type your own text, pick a font, tune size, timing, format and colours, then export an MP4 or a PNG.",
+      "Kinetic typography templates: lines that grow into a stack and scroll away, or an endless column where each line turns in and out in 3D. Type your own text, pick a font, tune size, timing, format and colours, add your own image or video as the background, then export an MP4 or a PNG, or copy a prompt that lets an AI agent rebuild the animation in code.",
     tags: ["Canvas", "WebGL", "Typography", "Motion"],
     src: "experiments/kinetic-type/index.html",
     poster: "experiments/kinetic-type/poster.webp",
     posterVideo: "experiments/kinetic-type/poster.mp4",
     shareImage: "experiments/kinetic-type/poster.jpg",
-    posterAlt: "A centred stack of white Octagrid text on black listing books of the New Testament, from Matthew to 1 Corinthians"
+    posterAlt: "The two templates side by side, listing books of the New Testament in italic serif: on the left, black text on white stacked from Matthew to 1 Thessalonians; on the right, white text on black in a column whose top and bottom lines turn away in 3D"
   },
   {
     slug: "liquid-glass-strokes",

@@ -28,10 +28,10 @@
     text: 'Matthew\nMark\nLuke\nJohn\nActs\nRomans\n1 Corinthians\n2 Corinthians\nGalatians\nEphesians\nPhilippians\nColossians\n1 Thessalonians\n2 Thessalonians\n1 Timothy\n2 Timothy\nTitus\nPhilemon\nHebrews\nJames\n1 Peter\n2 Peter\n1 John\n2 John\n3 John\nJude\nRevelation', // the 27 books of the New Testament
     width: 1080,
     height: 1440,
-    fontFamily: 'Octagrid CR',
+    fontFamily: 'Instrument Serif',
     fontWeight: 400,
-    italic: false,
-    fontSize: 0.096,      // × canvas width
+    italic: true,
+    fontSize: 120 / 1080, // × canvas width
     lineHeight: 1.38,     // × font size
     tracking: -0.01,      // em
     wrapWidth: 0.92,      // × canvas width
@@ -42,8 +42,8 @@
     hold: 0.47,           // s after the last insert, before the scroll
     scrollDuration: 3.6,  // s
     endHold: 0.25,        // s of empty frame at the end
-    background: '#000000',
-    color: '#ffffff',
+    background: '#ffffff', // the Turning loop's colours, inverted
+    color: '#000000',
   });
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -165,6 +165,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = o.background;
     ctx.fillRect(0, 0, W, H);
+    if (o.paintBackground) o.paintBackground(ctx, W, H); // an uploaded image or video, from app.js
     ctx.font = fontString(o, fontSize);
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${o.tracking * fontSize}px`;
     ctx.fillStyle = o.color;
@@ -201,6 +202,37 @@
     ctx.restore();
   }
 
+  const round = (a, d = 4) => a.map((v) => +v.toFixed(d));
+  // A brief for an AI coding agent that rebuilds this animation with these settings.
+  function prompt(o, p) {
+    const groups = insertOrder(p.build, o.order, o.seed).map((g) => g[0] + 1);
+    return [
+      '## Motion: "Grow & scroll"',
+      'Lines of text grow into a centred stack one at a time, then the whole text scrolls off the top.',
+      '',
+      '### Layout',
+      `- Split the text on newlines, trim, drop empty lines. Wrap each line into rows no wider than ${o.wrapWidth} × width (${Math.round(o.wrapWidth * p.W)} px), breaking at spaces; "|" forces a break. Every row is ${p.pitch.toFixed(2)} px tall (font size ${p.fontSize.toFixed(2)} px × line height ${o.lineHeight}). Rows are centred horizontally.`,
+      `- The first ${p.build} lines grow in (here: ${o.build ? 'set by hand' : 'as many as fill the frame'}); the rest wait below the frame.`,
+      '',
+      '### Timing (seconds)',
+      `- timeScale = interval / 0.6 = ${p.timeScale.toFixed(4)}. Inserts land at snap = ${(2 / REF_FPS * p.timeScale).toFixed(4)} + k × ${o.interval} for k = 0, 1, 2…`,
+      `- Insert order (1-based line numbers, one per insert): ${groups.join(', ')}.`,
+      `- The scroll starts at ${p.scrollAt.toFixed(4)} s (last snap + ${o.hold} s hold), lasts ${o.scrollDuration} s; then ${o.endHold} s of empty frame. Total ${p.duration.toFixed(4)} s.`,
+      '',
+      '### Per-line growth',
+      `- For a line with snap time s, f = (t − s) / timeScale × 30 is the time in reference frames. Before f = ${SNAP_FROM} the line is absent.`,
+      `- Sample these tables at index f − (${SNAP_FROM}) with linear interpolation, clamped to the last value:`,
+      `  - SLOT (share of the line\'s full height it occupies in the stack): [${SLOT.join(', ')}]`,
+      `  - GLYPH (scale of its glyphs, about the line\'s centre): [${GLYPH.join(', ')}]`,
+      '- Lines after the grown block have SLOT = GLYPH = 1.',
+      '',
+      '### Stack and scroll',
+      '- blockH = Σ SLOT × (rows × rowHeight) over the grown lines. centre = height/2 + scroll. Lay the lines out top to bottom from centre − blockH/2, each taking SLOT × its full height, glyphs drawn scaled by GLYPH about the middle of that slot.',
+      `- scroll = −${p.scrollDistance.toFixed(2)} px × SCROLL(u), u = (t − scrollStart) / scrollDuration in [0, 1], 0 before. SCROLL has ${SCROLL.length} samples evenly spaced over u (linear interpolation): [${round(SCROLL).join(', ')}]`,
+      `- The first waiting line starts at max(its natural position, centre + fullBlockHeight/2 + gap × (1 − smoothstep(k))) with fullBlockHeight = ${p.blockFull.toFixed(2)} px, gap = ${p.waitGap.toFixed(2)} px and k = min(1, −scroll / (2 × gap)); the lines after it follow on.`,
+    ].join('\n');
+  }
+
   const ORDERS = [['Mixed (first, last, then between)', 'mixed'], ['Centre (each new line in the middle)', 'centre'],
     ['Top down', 'down'], ['Bottom up', 'up'], ['Random', 'random']];
   const secs = (d) => (v) => `${v.toFixed(d)}s`;
@@ -209,7 +241,7 @@
     id: 'stack',
     name: 'Grow & scroll',
     description: 'Lines grow into a centred stack one at a time, then the whole text scrolls away.',
-    DEFAULTS, plan, renderAt, insertOrder,
+    DEFAULTS, plan, renderAt, insertOrder, prompt,
     lineCount: (p) => p.items.length,
     panel: [
       { title: 'Text', open: true, detail: (p) => `${p.items.length} ${p.items.length === 1 ? 'line' : 'lines'}`, controls: [
