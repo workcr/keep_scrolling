@@ -19,11 +19,15 @@
   if (isRender) document.documentElement.classList.add('is-render');
 
   // ---------- state ----------
+  const LEGACY_SAMPLE_HASH = 1343948900;
+  const hash = (t) => { let h = 5381; for (const c of t) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h; };
   const loadState = () => {
     if (params.has('s')) { try { return { ...DEFAULTS, ...JSON.parse(params.get('s')) }; } catch (e) { console.warn('Ignoring invalid ?s= state', e); } }
     if (isRender) return { ...DEFAULTS };
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      // Settings saved before only changes were stored carry the old sample text: drop it.
+      if (saved && typeof saved.text === 'string' && hash(saved.text) === LEGACY_SAMPLE_HASH) delete saved.text;
       return saved ? { ...DEFAULTS, ...saved, fontFamily: /^Kinetic List Custom/.test(saved.fontFamily || '') ? DEFAULTS.fontFamily : saved.fontFamily || DEFAULTS.fontFamily } : { ...DEFAULTS };
     } catch (e) { return { ...DEFAULTS }; }
   };
@@ -108,7 +112,13 @@
   let recording = false;
   const listeners = [];
 
-  const save = () => { if (!isRender) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, groups: undefined })); } catch (e) { /* storage unavailable */ } } };
+  // Only settings that differ from the defaults are saved, so a new default
+  // (sample text, timing) reaches visitors who never changed it.
+  const save = () => {
+    if (isRender) return;
+    const changed = Object.fromEntries(Object.entries(state).filter(([k, v]) => k !== 'groups' && v !== DEFAULTS[k]));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(changed)); } catch (e) { /* storage unavailable */ }
+  };
 
   function rebuild() {
     if (canvas.width !== state.width || canvas.height !== state.height) {
@@ -478,6 +488,7 @@
   ]).catch(() => {}).then(() => document.fonts.ready);
 
   const ready = fontsReady.then(() => {
+    save(); // rewrite storage in the changes-only form
     rebuild();
     fitPreview();
     if (!isRender) requestAnimationFrame((n) => { last = n; tick(n); });
