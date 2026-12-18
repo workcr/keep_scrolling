@@ -76,8 +76,8 @@ a video is seeked to each frame's time on export), and "Copy prompt for your
 AI agent", a brief built from the current settings plus the template's own
 `prompt(o, plan)` with its motion formulas, for rebuilding the animation in
 code. The defaults of the two templates share text, font and size, with
-inverted colours; the poster shows both side by side (each rendered at
-1080 × 2160 and scaled into one half).
+inverted colours; the poster video plays one full run of Grow & scroll,
+then 7.5 s (one pass) of Turning loop, at 1080 × 1080.
 
 MP4 is encoded frame by frame with WebCodecs and the vendored mp4-muxer from
 `../liquid-glass/vendor/`; browsers without an H.264 encoder record WebM in
