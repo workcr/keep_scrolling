@@ -20,7 +20,7 @@ export const EXPERIMENTS = [
     poster: "experiments/kinetic-type/poster.webp",
     posterVideo: "experiments/kinetic-type/poster.mp4",
     shareImage: "experiments/kinetic-type/poster.jpg",
-    posterAlt: "The two templates side by side, listing books of the New Testament in italic serif: on the left, black text on white stacked from Matthew to 1 Thessalonians; on the right, white text on black in a column whose top and bottom lines turn away in 3D"
+    posterAlt: "Books of the New Testament in black italic serif on white, stacked from Matthew to 1 Corinthians; the poster video alternates this template with its white-on-black turning column"
   },
   {
     slug: "liquid-glass-strokes",
