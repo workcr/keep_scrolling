@@ -7,6 +7,20 @@
 // docs/PLAYGROUND.md) and add an entry here. The newest goes first.
 export const EXPERIMENTS = [
   {
+    slug: "kinetic-list",
+    title: "Kinetic List",
+    year: "2026",
+    summary: "Type any text and watch it grow into a stack line by line, then scroll away.",
+    description:
+      "A kinetic typography template: lines of text grow into a centred stack one at a time, then the whole text scrolls off. Type your own text, tune size, timing, insert order, format and colours, then export an MP4 or a PNG.",
+    tags: ["Canvas", "Typography", "Motion"],
+    src: "experiments/kinetic-list/index.html",
+    poster: "experiments/kinetic-list/poster.webp",
+    posterVideo: "experiments/kinetic-list/poster.mp4",
+    shareImage: "experiments/kinetic-list/poster.jpg",
+    posterAlt: "A centred stack of white Octagrid text on black listing books of the New Testament, from Matthew to 1 Corinthians"
+  },
+  {
     slug: "liquid-glass-strokes",
     title: "Liquid Glass Strokes",
     year: "2026",

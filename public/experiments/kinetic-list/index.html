@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kinetic List — Playground</title>
+  <!-- Shown inside /playground/kinetic-list; the page itself is not indexed. -->
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://keep-scrolling.com/playground/kinetic-list">
+  <link rel="preload" href="../../assets/fonts/OctagridCR-Regular.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="tool.css?v=20261218">
+</head>
+<body>
+  <div class="ks-app">
+    <main class="ks-stage" aria-label="Preview">
+      <div class="ks-canvas-wrap" id="canvas-wrap">
+        <canvas id="canvas" width="1080" height="1440" aria-label="Animated stack of text"></canvas>
+      </div>
+      <div class="ks-transport" role="group" aria-label="Playback">
+        <button type="button" id="play">Pause</button>
+        <button type="button" id="restart">Restart</button>
+        <input type="range" id="scrub" min="0" max="1" step="0.001" value="0" aria-label="Time">
+        <span class="ks-time" id="time">0.00 / 0.00 s</span>
+      </div>
+    </main>
+    <aside class="ks-panel" id="panel" aria-label="Controls">
+      <header class="ks-header">
+        <h1 class="ks-title">Kinetic List</h1>
+        <p class="ks-intro">Lines of text grow into a stack one at a time, then the text scrolls away. Type your own text, tune the timing, then save an MP4 or a PNG.</p>
+      </header>
+    </aside>
+  </div>
+  <!-- mp4-muxer 5.2.2 (MIT), shared with Surface Refractive Metaballs. -->
+  <script src="../liquid-glass/vendor/mp4-muxer.js"></script>
+  <script src="engine.js?v=20261218"></script>
+  <script src="app.js?v=20261218"></script>
+</body>
+</html>
