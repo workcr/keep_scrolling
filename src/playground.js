@@ -18,7 +18,7 @@ export const EXPERIMENTS = [
     poster: "experiments/kinetic-list/poster.webp",
     posterVideo: "experiments/kinetic-list/poster.mp4",
     shareImage: "experiments/kinetic-list/poster.jpg",
-    posterAlt: "A centred stack of white Octagrid text on black, one name per line, from Tom Johnson to Bjarke Ingels"
+    posterAlt: "A centred stack of white Octagrid text on black listing books of the New Testament, from Matthew to 1 Corinthians"
   },
   {
     slug: "liquid-glass-strokes",
