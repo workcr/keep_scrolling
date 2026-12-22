@@ -27,8 +27,10 @@ const PRELOAD_BEHIND_ITEMS = 8;
 const PRELOAD_AHEAD_ITEMS = 6;
 const VIDEO_PRELOAD_AHEAD_ITEMS = 6;
 const ACTIVE_VIDEO_AHEAD_ITEMS = 1;
-// Cards still growing behind the newest one stay in view, so their videos keep playing.
-const ACTIVE_VIDEO_BEHIND_ITEMS = Math.ceil(ITEM_GROW_PX / ITEM_STEP_PX);
+// Only the video one card behind the newest keeps playing. Older cards are still
+// growing at the edges, but playing their videos too (up to 5 at once) cut the
+// frame rate while scrolling by about a third; a held frame there is hard to see.
+const ACTIVE_VIDEO_BEHIND_ITEMS = 1;
 // Intro: room left under the last arrow of "Scroll ↓↓↓" at the start,
 // and the smallest gap between the introduction and "Scroll".
 const INTRO_BOTTOM_MARGIN_PX = 32;
