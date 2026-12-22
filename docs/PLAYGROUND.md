@@ -96,3 +96,38 @@ blocks fonts.googleapis.com, so they are served from here, and a file loads
 only when its weight or italic is first used. To add a Google Font, save its
 Latin woff2 files and OFL.txt in `fonts/` and add its faces to `LIBRARY` in
 `app.js`.
+
+## Hypnotic Scaling (`hypnotic-scaling`)
+
+The home page animation (`src/pages/Home.jsx`) as a tool for the visitor's own
+images and videos. `motion.js` holds the motion as a pure function of time,
+`cardsAt(options, items, W, H, t)`: a card starts every `stagger` seconds
+(0.35) and grows from the centre over `grow` seconds (1.5) on
+cubic-bezier(0, 0, 0, 1), to the largest box with the media's proportions that
+fits `size` of the frame (0.84) times the site's per-card jitter (±8%), at least
+`padding` (5%) from the edges. Home.jsx scrolls rather than using a clock; at
+its steady pace those are its numbers. `src/hypnoticMotion.test.js` reads the
+constants out of Home.jsx and fails if they drift apart, so change both
+together. The site's 16 px bottom margin is left out (it clears the wordmark).
+
+- Start: a seamless loop (the default) is already in motion at 0 s and lasts a
+  whole number of passes through the list, so its last frame leads into its
+  first; or the clip builds up from an empty frame, like the home page.
+- Each card seeds its jitter by its place in the list, so every pass repeats.
+- A video can be on screen in several cards at once at different times, so
+  each card borrows its own `<video>` from a per-file pool while on screen.
+  A card hidden behind a newer full-size card at least as large is not drawn.
+- Uploads (media, background, soundtrack) stay in the browser as blob: URLs.
+  The sample cards are the other experiments' feed videos and posters; the
+  first upload replaces them.
+- Export: MP4 is encoded frame by frame (WebCodecs H.264 + mp4-muxer) with the
+  soundtrack rendered offline (OfflineAudioContext, volume and fade-out) and
+  encoded as AAC, or Opus where the browser has no AAC encoder (Chromium
+  without proprietary codecs). MP4 cannot hold transparency, so a transparent
+  background is filled with the colour. WebM is recorded in real time with
+  MediaRecorder; VP9 keeps the alpha channel (WebCodecs refuses `alpha: "keep"`
+  in Chrome). PNG frames are rendered frame by frame into a folder the visitor
+  picks (File System Access) or a stored ZIP, plus `soundtrack.wav`.
+- `?render` hides the interface, `?s=<url-encoded JSON>` sets options and
+  `await window.HYPNOTIC.renderAt(t)` draws an exact frame. The poster is a
+  5.6 s seamless loop of the samples at 1080 × 1080 rendered this way.
