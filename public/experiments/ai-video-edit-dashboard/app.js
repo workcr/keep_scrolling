@@ -340,7 +340,8 @@
     const T = total();
     $('tot').innerHTML = `<b class="${S.targetSeconds && Math.abs(T - S.targetSeconds) > 0.05 ? 'over' : ''}">${T.toFixed(1)} s</b>${S.targetSeconds ? ` of ${S.targetSeconds} s` : ''} · ${S.shots.length} shot${S.shots.length === 1 ? '' : 's'} · ${W()} × ${H()}`;
     $('tdur').textContent = fmt(T);
-    $('tl').innerHTML = S.shots.map((s, i) => `<div style="flex:${s.duration}" class="${i === sel ? 'sel' : ''}${s.note ? ' noted' : ''}" title="Shot ${i + 1}${s.note ? ': ' + esc(s.note.slice(0, 80)) : ''}"></div>`).join('');
+    $('tl').innerHTML = S.shots.map((s, i) => `<div class="${i === sel ? 'sel' : ''}${s.note ? ' noted' : ''}" title="Shot ${i + 1}${s.note ? ': ' + esc(s.note.slice(0, 80)) : ''}"></div>`).join('');
+    [...$('tl').children].forEach((d, i) => { d.style.flex = String(S.shots[i].duration); });
     if (document.activeElement !== $('title')) $('title').value = S.title;
     $('format').value = `${W()}x${H()}`;
     if (!$('format').value) { addFormatOption(); $('format').value = `${W()}x${H()}`; }
@@ -409,12 +410,12 @@
     $('insp').innerHTML = `
       <h2>Shot ${sel + 1}</h2>
       <p class="sub">${esc(kindOf(s))} · starts at ${fmt(shotStart(sel))} · ${s.duration.toFixed(1)} s</p>
-      <div class="f" style="margin-bottom:16px"><label for="note">Note on this shot</label><textarea id="note" rows="3" placeholder="What should change here?">${esc(s.note)}</textarea></div>
+      <div class="f mb16"><label for="note">Note on this shot</label><textarea id="note" rows="3" placeholder="What should change here?">${esc(s.note)}</textarea></div>
       <div class="row">
         <div class="f"><label for="dur">Length (seconds)</label><input id="dur" type="number" min="0.1" max="120" step="0.1" value="${s.duration}"></div>
         <div class="f"><label for="lay">Layout</label><select id="lay"><option value="1">Full frame</option><option value="2">Split, 2 stacked</option><option value="3">Split, 3 stacked</option></select></div>
       </div>
-      <div class="bar" style="margin-bottom:16px">
+      <div class="bar mb16">
         <button type="button" id="mvl" ${sel === 0 ? 'disabled' : ''}>Move earlier</button><button type="button" id="mvr" ${sel === S.shots.length - 1 ? 'disabled' : ''}>Move later</button><button type="button" id="dup">Duplicate</button><button type="button" id="del">Delete</button>
       </div>
       ${k > 1 ? `<div class="tabs">${s.panels.map((_, j) => `<button type="button" class="${j === tab ? 'on' : ''}" data-tab="${j}">${['Top', k === 3 ? 'Middle' : 'Bottom', 'Bottom'][j]} panel</button>`).join('')}</div>` : ''}
@@ -423,7 +424,7 @@
           <div class="f"><label for="clip">Footage</label><select id="clip">${clipOptions()}</select></div>
           <div class="f"><label for="spd">Speed (×)</label><input id="spd" type="number" min="0.1" max="8" step="0.05" value="${p.speed}" ${isImg ? 'disabled' : ''}></div>
         </div>
-        <div class="f" style="margin-bottom:12px"><label for="ss">In-point: ${p.in.toFixed(2)} s of ${(c.duration || 0).toFixed(1)} s</label><input id="ss" type="range" min="0" max="${Math.max(0, (c.duration || 0) - 0.1).toFixed(2)}" step="0.05" value="${p.in}" ${isImg || !c.duration ? 'disabled' : ''}></div>
+        <div class="f mb12"><label for="ss">In-point: ${p.in.toFixed(2)} s of ${(c.duration || 0).toFixed(1)} s</label><input id="ss" type="range" min="0" max="${Math.max(0, (c.duration || 0) - 0.1).toFixed(2)}" step="0.05" value="${p.in}" ${isImg || !c.duration ? 'disabled' : ''}></div>
         <div class="row">
           <label class="chk"><input id="rot" type="checkbox" ${p.rotate ? 'checked' : ''}> Rotate 90°</label>
           <label class="chk"><input id="still" type="checkbox" ${p.freeze ? 'checked' : ''} ${isImg ? 'disabled' : ''}> Freeze frame</label>
@@ -431,8 +432,8 @@
         <div class="mapw">
           <div><div class="map" id="map"></div><p class="small">Drag the box to reframe.</p></div>
           <div>
-            <div class="f" style="margin-bottom:12px"><label for="zoom">Zoom: ${(w.z / zm).toFixed(2)}× of fill</label><input id="zoom" type="range" min="1" max="4" step="0.01" value="${(w.z / zm).toFixed(3)}"></div>
-            <div class="f" style="margin-bottom:12px"><label for="kb">Push in over the shot: ${p.pushIn ? (p.pushIn[1] / p.pushIn[0]).toFixed(2) : '1.00'}×</label><input id="kb" type="range" min="1" max="1.6" step="0.01" value="${p.pushIn ? (p.pushIn[1] / p.pushIn[0]).toFixed(2) : 1}"></div>
+            <div class="f mb12"><label for="zoom">Zoom: ${(w.z / zm).toFixed(2)}× of fill</label><input id="zoom" type="range" min="1" max="4" step="0.01" value="${(w.z / zm).toFixed(3)}"></div>
+            <div class="f mb12"><label for="kb">Push in over the shot: ${p.pushIn ? (p.pushIn[1] / p.pushIn[0]).toFixed(2) : '1.00'}×</label><input id="kb" type="range" min="1" max="1.6" step="0.01" value="${p.pushIn ? (p.pushIn[1] / p.pushIn[0]).toFixed(2) : 1}"></div>
             <div class="bar"><button type="button" id="fit">Fill frame</button><button type="button" id="ctr">Center</button></div>
           </div>
         </div>
@@ -512,9 +513,8 @@
     $('clips').innerHTML = ids.map((id) => {
       const c = S.clips[id], m = MEDIA[id];
       const n = S.shots.filter((s) => s.panels.some((p) => p.clip === id)).length;
-      const bg = !m ? '' : m.kind === 'image' ? m.url : m.strip ? '' : '';
       return `<li data-id="${esc(id)}">
-        <div class="thumb" data-thumb="${esc(id)}" ${bg ? `style="background-image:url('${esc(bg)}')"` : ''}></div>
+        <div class="thumb" data-thumb="${esc(id)}"></div>
         <div><input value="${esc(c.label)}" aria-label="Name of ${esc(c.file)}" data-label="${esc(id)}"><div class="info ${m ? '' : 'bad'}">${esc(c.file)} · ${c.width} × ${c.height}${c.image ? ' · image' : ` · ${(c.duration || 0).toFixed(1)} s`} · ${m ? 'added' : 'not added'}</div></div>
         <span class="info">${n ? `${n} shot${n > 1 ? 's' : ''}` : 'unused'}</span>
         <button type="button" data-remove="${esc(id)}" ${n ? 'disabled title="Used in the cut"' : ''}>Remove</button>
@@ -522,7 +522,9 @@
     }).join('');
     // The video thumbnail is the strip's first frame.
     $('clips').querySelectorAll('[data-thumb]').forEach((t) => {
-      const m = MEDIA[t.dataset.thumb]; if (!m || m.kind !== 'video' || !m.strip) return;
+      const m = MEDIA[t.dataset.thumb]; if (!m) return;
+      if (m.kind === 'image') { t.style.backgroundImage = `url("${m.url}")`; return; }
+      if (!m.strip) return;
       t.style.backgroundImage = `url("${m.strip}")`; t.style.backgroundSize = `${m.frames * 100}% 100%`; t.style.backgroundPosition = '0 0';
     });
   }
