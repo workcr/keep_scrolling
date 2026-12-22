@@ -18,12 +18,12 @@ jobs:
     environment: staging
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -59,7 +59,7 @@ jobs:
           HTACCESS
 
       - name: Deploy to Hostinger (staging)
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
           server: ${{ vars.HOSTINGER_STAGING_HOST || secrets.HOSTINGER_STAGING_HOST || '195.35.39.18' }}
           username: ${{ vars.HOSTINGER_STAGING_USER || vars.HOSTINGER_STAGING_USERNAME || secrets.HOSTINGER_STAGING_USER || secrets.HOSTINGER_STAGING_USERNAME || 'u778371618.keep-scrolling.com' }}
@@ -80,12 +80,12 @@ jobs:
     environment: production
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -121,7 +121,7 @@ jobs:
           HTACCESS
 
       - name: Deploy to Hostinger (production)
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
           server: ${{ vars.HOSTINGER_PROD_HOST || secrets.HOSTINGER_PROD_HOST || '195.35.39.18' }}
           username: ${{ vars.HOSTINGER_PROD_USER || vars.HOSTINGER_PROD_USERNAME || secrets.HOSTINGER_PROD_USER || secrets.HOSTINGER_PROD_USERNAME || 'u778371618.keep-scrolling.com' }}
