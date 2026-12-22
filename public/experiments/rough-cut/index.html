@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rough Cut — Playground</title>
+  <!-- Shown inside /playground/rough-cut; the page itself is not indexed. -->
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://keep-scrolling.com/playground/rough-cut">
+  <link rel="preload" href="../../assets/fonts/OctagridCR-Regular.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="app.css?v=20261222">
+</head>
+<body>
+<header class="top">
+  <p class="eyebrow">Rough Cut · a storyboard for editing video with an AI agent. <a href="#how">How it works</a></p>
+  <div class="title-row">
+    <input id="title" class="title" aria-label="Project title" spellcheck="false">
+    <div class="tot" id="tot"></div>
+  </div>
+  <div class="bar">
+    <button type="button" id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button type="button" id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+    <button type="button" id="open">Open…</button>
+    <button type="button" id="export">Export for the agent</button>
+    <button type="button" id="brief">Copy notes</button>
+    <button type="button" id="more" aria-haspopup="true" aria-expanded="false">More</button>
+    <span id="status" role="status"></span>
+  </div>
+  <div class="menu" id="menu" hidden>
+    <button type="button" id="revert">Revert to the opened version</button>
+    <button type="button" id="new">New empty project</button>
+    <button type="button" id="sample">Open the sample</button>
+    <label class="f">Format <select id="format"></select></label>
+    <label class="f">Target length (s) <input id="target" type="number" min="1" max="600" step="0.5"></label>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="stage" id="stage"><div class="unit" id="unit"></div></div>
+    <div class="time"><span id="tc">0:00.0</span><span id="shotlbl"></span><span id="tdur">0:00.0</span></div>
+    <div class="tlw"><div class="tl" id="tl"></div><div class="ph" id="ph"></div></div>
+    <div class="transport">
+      <button type="button" id="play">Play</button>
+      <button type="button" id="prev">Previous shot</button>
+      <button type="button" id="next">Next shot</button>
+      <button type="button" id="loop" aria-pressed="false">Loop this shot</button>
+    </div>
+    <p class="small">A preview of the edit, not the render: no sound, no transitions. Space plays and pauses; the arrow keys move between shots.</p>
+  </section>
+  <section class="insp" id="insp"></section>
+</main>
+
+<section class="strip">
+  <h3>Shots · drag to reorder</h3>
+  <div class="cards" id="cards"></div>
+</section>
+
+<section class="notes">
+  <div class="f"><h3>Notes on the whole cut</h3><textarea id="n-cut" rows="6" placeholder="Pacing, rhythm, music, what to keep or lose…"></textarea></div>
+  <div class="f"><h3>From the references</h3><textarea id="n-reference" rows="6" placeholder="Transitions, gutters, type, speed ramps, anything to match…"></textarea></div>
+  <div class="f"><h3>Footage still needed</h3><textarea id="n-wanted" rows="6" placeholder="New captures to make: pages, sections, interactions, close-ups…"></textarea></div>
+</section>
+
+<section class="library">
+  <div class="lib-head">
+    <h3>Footage</h3>
+    <button type="button" id="add">Add footage</button>
+    <input type="file" id="files" accept="video/*,image/*" multiple hidden>
+  </div>
+  <p class="small" id="libnote"></p>
+  <ul class="clips" id="clips"></ul>
+</section>
+
+<section class="about" id="how">
+  <h3>Working with an AI agent</h3>
+  <ol>
+    <li>Ask the agent for a first cut as a Rough Cut file (JSON): it can follow the field guide inside any file this tool exports. Or start here, by adding footage and shots.</li>
+    <li>Open the file, add the footage it names (matched by file name) and play the cut.</li>
+    <li>Change shots, lengths, in-points, speed and framing, and write a note on anything you want done differently.</li>
+    <li>Export for the agent and give it the file, or copy the notes into the chat. It makes the changes, renders, and sends back a new file to review.</li>
+  </ol>
+  <p class="small">Everything stays in this browser: the project is saved here as you work, the footage is not uploaded and has to be added again after a reload.</p>
+</section>
+
+<dialog id="opendlg">
+  <form method="dialog">
+    <h3>Open a project</h3>
+    <p class="small">Choose a Rough Cut file (.json) or paste its text.</p>
+    <p><button type="button" id="openfile">Choose file…</button><input type="file" id="jsonfile" accept=".json,application/json" hidden></p>
+    <textarea id="paste" rows="8" placeholder='{"tool": "Rough Cut", …}'></textarea>
+    <p class="warn" id="openerr"></p>
+    <div class="bar"><button type="button" id="openpaste">Open pasted text</button><button value="cancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<script src="app.js?v=20261222"></script>
+</body>
+</html>

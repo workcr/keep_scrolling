@@ -131,3 +131,26 @@ together. The site's 16 px bottom margin is left out (it clears the wordmark).
 - `?render` hides the interface, `?s=<url-encoded JSON>` sets options and
   `await window.HYPNOTIC.renderAt(t)` draws an exact frame. The poster is a
   5.6 s seamless loop of the samples at 1080 × 1080 rendered this way.
+
+## Rough Cut (`rough-cut`)
+
+A storyboard for a video edit made with an AI agent, grown out of the board
+used to plan the keep-scrolling.com launch reel. The agent writes the cut as a
+Rough Cut file (JSON); the visitor opens it, adds the footage it names, plays
+it, changes it and leaves notes, then exports the file back (or copies the
+notes as Markdown). It previews the edit; it does not render it.
+
+- The file format is described inside every export, under `fieldGuide`, so an
+  agent can read and write it without these docs. Positions (`center`, `zoom`)
+  are in the source clip's pixels; 2 or 3 panels stack top to bottom with
+  12 px gaps. `normalize()` in `app.js` also reads the original storyboard's
+  field names (`ss`, `z`, `rot`, `kb`, `still`, `dur`, `cx`/`cy`).
+- Footage is matched to the project's clips by file name and stays in the
+  browser (blob: URLs). Thumbnails and the framing map read a filmstrip (a
+  frame every half second, at most 60) made in the browser when a video is
+  added. The project, but not the footage, is saved in localStorage; after a
+  reload the visitor adds the files again.
+- The sample is the launch reel's approved cut (v5). Its clips in `sample/`
+  are low-resolution previews (432 px on the short side, under 5 MB together)
+  with pre-made filmstrips; `src/roughCut.test.js` checks they all ship.
+  `?sample` opens the sample even when a project is saved.
