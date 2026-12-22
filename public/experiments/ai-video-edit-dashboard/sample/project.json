@@ -1,0 +1,457 @@
+{
+ "tool": "AI Video Edit Dashboard",
+ "version": 1,
+ "title": "keep-scrolling.com \u2014 launch reel",
+ "format": {
+  "width": 1080,
+  "height": 1350
+ },
+ "targetSeconds": 30,
+ "clips": {
+  "endcard": {
+   "label": "End card (still)",
+   "file": "endcard.png",
+   "width": 1080,
+   "height": 1350,
+   "image": true,
+   "sample": true
+  },
+  "glass_clean": {
+   "label": "Playground \u2014 liquid glass over headshot",
+   "file": "glass_clean.mp4",
+   "width": 1080,
+   "height": 1350,
+   "duration": 6.0,
+   "sample": true
+  },
+  "h_about": {
+   "label": "About \u2014 desktop, hovers contact links",
+   "file": "h_about.mp4",
+   "width": 1350,
+   "height": 1080,
+   "duration": 5.23,
+   "sample": true
+  },
+  "h_cce": {
+   "label": "CCE project \u2014 desktop carousel",
+   "file": "h_cce.mp4",
+   "width": 1350,
+   "height": 1080,
+   "duration": 10.5,
+   "sample": true
+  },
+  "h_cr": {
+   "label": "CR Branding \u2014 desktop carousel",
+   "file": "h_cr.mp4",
+   "width": 1350,
+   "height": 1080,
+   "duration": 9.27,
+   "sample": true
+  },
+  "h_dtms": {
+   "label": "DTMS Branding \u2014 desktop carousel",
+   "file": "h_dtms.mp4",
+   "width": 1350,
+   "height": 1080,
+   "duration": 10.27,
+   "sample": true
+  },
+  "h_filters": {
+   "label": "Filters \u2014 desktop, clicks CR Branding",
+   "file": "h_filters.mp4",
+   "width": 1350,
+   "height": 1080,
+   "duration": 11.77,
+   "sample": true
+  },
+  "h_gallery": {
+   "label": "Gallery \u2014 desktop scroll",
+   "file": "h_gallery.mp4",
+   "width": 1350,
+   "height": 1080,
+   "duration": 12.4,
+   "sample": true
+  },
+  "h_home60b": {
+   "label": "Home \u2014 desktop, cards growing",
+   "file": "h_home60b.mp4",
+   "width": 1350,
+   "height": 1080,
+   "duration": 5.1,
+   "sample": true
+  },
+  "h_playground": {
+   "label": "Playground \u2014 desktop, setting it up",
+   "file": "h_playground.mp4",
+   "width": 1350,
+   "height": 1080,
+   "duration": 14.07,
+   "sample": true
+  },
+  "h_surf": {
+   "label": "Surf Overdose project \u2014 desktop carousel",
+   "file": "h_surf.mp4",
+   "width": 1350,
+   "height": 1080,
+   "duration": 10.5,
+   "sample": true
+  },
+  "v_dtms": {
+   "label": "DTMS Branding \u2014 phone scroll",
+   "file": "v_dtms.mp4",
+   "width": 1080,
+   "height": 1350,
+   "duration": 10.37,
+   "sample": true
+  },
+  "v_home1536": {
+   "label": "Home \u2014 phone, from the Scroll intro",
+   "file": "v_home1536.mp4",
+   "width": 1536,
+   "height": 1920,
+   "duration": 5.5,
+   "sample": true
+  },
+  "v_ocideia": {
+   "label": "Ocideia project \u2014 phone scroll",
+   "file": "v_ocideia.mp4",
+   "width": 1080,
+   "height": 1350,
+   "duration": 10.6,
+   "sample": true
+  }
+ },
+ "shots": [
+  {
+   "id": "s01",
+   "duration": 5,
+   "note": "",
+   "panels": [
+    {
+     "clip": "v_home1536",
+     "in": 0.0,
+     "speed": 1,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      768.0,
+      960.0
+     ],
+     "zoom": 0.7031
+    }
+   ]
+  },
+  {
+   "id": "s02",
+   "duration": 4,
+   "note": "",
+   "panels": [
+    {
+     "clip": "h_filters",
+     "in": 5.2,
+     "speed": 1,
+     "rotate": true,
+     "freeze": false,
+     "center": [
+      540,
+      675
+     ],
+     "zoom": 1
+    },
+    {
+     "clip": "h_filters",
+     "in": 6,
+     "speed": 1,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      675,
+      417.5
+     ],
+     "zoom": 0.8
+    }
+   ]
+  },
+  {
+   "id": "s03",
+   "duration": 1.5,
+   "note": "",
+   "panels": [
+    {
+     "clip": "h_cce",
+     "in": 3,
+     "speed": 1.5,
+     "rotate": true,
+     "freeze": false,
+     "center": [
+      540.0,
+      675.0
+     ],
+     "zoom": 1.0
+    }
+   ]
+  },
+  {
+   "id": "s04",
+   "duration": 2.5,
+   "note": "",
+   "panels": [
+    {
+     "clip": "h_dtms",
+     "in": 4,
+     "speed": 1.5,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      675,
+      540
+     ],
+     "zoom": 0.8
+    },
+    {
+     "clip": "h_gallery",
+     "in": 3,
+     "speed": 1.5,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      675,
+      540
+     ],
+     "zoom": 0.8
+    },
+    {
+     "clip": "h_cr",
+     "in": 5,
+     "speed": 1.5,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      675,
+      540
+     ],
+     "zoom": 0.8
+    }
+   ]
+  },
+  {
+   "id": "s05",
+   "duration": 0.5,
+   "note": "",
+   "panels": [
+    {
+     "clip": "h_filters",
+     "in": 2.25,
+     "speed": 1.4,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      675,
+      420
+     ],
+     "zoom": 2
+    }
+   ]
+  },
+  {
+   "id": "s06",
+   "duration": 2.5,
+   "note": "",
+   "panels": [
+    {
+     "clip": "v_ocideia",
+     "in": 3.8,
+     "speed": 1,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      540.0,
+      675.0
+     ],
+     "zoom": 1.0
+    }
+   ]
+  },
+  {
+   "id": "s07",
+   "duration": 0.5,
+   "note": "",
+   "panels": [
+    {
+     "clip": "h_gallery",
+     "in": 6.5,
+     "speed": 0.5,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      400,
+      600
+     ],
+     "zoom": 2.2
+    }
+   ]
+  },
+  {
+   "id": "s08",
+   "duration": 1,
+   "note": "",
+   "panels": [
+    {
+     "clip": "h_playground",
+     "in": 6,
+     "speed": 1.5,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      190,
+      480
+     ],
+     "zoom": 2.2
+    },
+    {
+     "clip": "glass_clean",
+     "in": 0,
+     "speed": 1,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      540,
+      675
+     ],
+     "zoom": 1
+    }
+   ]
+  },
+  {
+   "id": "s09",
+   "duration": 1,
+   "note": "",
+   "panels": [
+    {
+     "clip": "glass_clean",
+     "in": 4,
+     "speed": 1,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      540,
+      675
+     ],
+     "zoom": 1
+    }
+   ]
+  },
+  {
+   "id": "s10",
+   "duration": 3,
+   "note": "",
+   "panels": [
+    {
+     "clip": "v_dtms",
+     "in": 4.45,
+     "speed": 1,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      540,
+      675
+     ],
+     "zoom": 1
+    }
+   ]
+  },
+  {
+   "id": "s11",
+   "duration": 3,
+   "note": "",
+   "panels": [
+    {
+     "clip": "h_dtms",
+     "in": 0.8,
+     "speed": 1.5,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      675,
+      540
+     ],
+     "zoom": 0.8
+    },
+    {
+     "clip": "h_surf",
+     "in": 0.8,
+     "speed": 1.5,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      675.0,
+      417.5
+     ],
+     "zoom": 0.8
+    }
+   ]
+  },
+  {
+   "id": "s12",
+   "duration": 1.5,
+   "note": "",
+   "panels": [
+    {
+     "clip": "h_about",
+     "in": 0.5,
+     "speed": 1.2,
+     "rotate": true,
+     "freeze": false,
+     "center": [
+      540,
+      675
+     ],
+     "zoom": 1
+    }
+   ]
+  },
+  {
+   "id": "s13",
+   "duration": 3,
+   "note": "",
+   "panels": [
+    {
+     "clip": "h_home60b",
+     "in": 2.0,
+     "speed": 1,
+     "rotate": true,
+     "freeze": false,
+     "center": [
+      540.0,
+      675.0
+     ],
+     "zoom": 1.0
+    }
+   ]
+  },
+  {
+   "id": "s14",
+   "duration": 1,
+   "note": "",
+   "panels": [
+    {
+     "clip": "endcard",
+     "in": 0,
+     "speed": 1,
+     "rotate": false,
+     "freeze": false,
+     "center": [
+      540,
+      675
+     ],
+     "zoom": 1
+    }
+   ]
+  }
+ ],
+ "notes": {
+  "cut": "",
+  "reference": "",
+  "wanted": ""
+ }
+}

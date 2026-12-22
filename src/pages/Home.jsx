@@ -12,8 +12,11 @@ import { slugifyProjectName } from "../utils";
 const INITIAL_BATCH = 24;
 const BATCH_SIZE = 8;
 const MAX_BATCH = 600;
+// A new card starts every ITEM_STEP_PX of scroll and grows over ITEM_GROW_PX.
+// At a steady scroll that is a 0.35 s stagger and a 1.5 s grow, so about four
+// cards are in motion at once, each easing out to rest.
 const ITEM_STEP_PX = 469;
-const ITEM_GROW_PX = 719;
+const ITEM_GROW_PX = Math.round((ITEM_STEP_PX * 1.5) / 0.35);
 const ITEM_OVERLAP_OFFSET_PX = 0;
 const SMOOTHING_FACTOR = 0.2;
 const DEFAULT_MAX_WIDTH_RATIO = 0.84;
@@ -24,7 +27,8 @@ const PRELOAD_BEHIND_ITEMS = 8;
 const PRELOAD_AHEAD_ITEMS = 6;
 const VIDEO_PRELOAD_AHEAD_ITEMS = 6;
 const ACTIVE_VIDEO_AHEAD_ITEMS = 1;
-const ACTIVE_VIDEO_BEHIND_ITEMS = 1;
+// Cards still growing behind the newest one stay in view, so their videos keep playing.
+const ACTIVE_VIDEO_BEHIND_ITEMS = Math.ceil(ITEM_GROW_PX / ITEM_STEP_PX);
 // Intro: room left under the last arrow of "Scroll ↓↓↓" at the start,
 // and the smallest gap between the introduction and "Scroll".
 const INTRO_BOTTOM_MARGIN_PX = 32;
@@ -49,10 +53,11 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function easeInOutCubic(value) {
-  const t = clamp(value, 0, 1);
-  if (t < 0.5) return 4 * t * t * t;
-  return 1 - ((-2 * t + 2) ** 3) / 2;
+// cubic-bezier(0, 0, 0, 1): fast start, long glide to rest. With both x control
+// points at 0, x(s) = s^3 and y(s) = 3s^2 - 2s^3, so it solves in closed form.
+function easeOutGlide(value) {
+  const s = Math.cbrt(clamp(value, 0, 1));
+  return s * s * (3 - 2 * s);
 }
 
 function parseAspectRatio(value) {
@@ -316,7 +321,7 @@ export default function Home() {
 
           const revealStart = index * ITEM_STEP_PX + ITEM_OVERLAP_OFFSET_PX;
           const revealProgress = clamp((workScroll - revealStart) / ITEM_GROW_PX, 0, 1);
-          const scale = easeInOutCubic(revealProgress);
+          const scale = easeOutGlide(revealProgress);
 
           const parsedStyle = mediaContainerStyle(item);
           const mediaType = String(item["data-media-type"] || "").toLowerCase();
