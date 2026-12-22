@@ -132,11 +132,11 @@ together. The site's 16 px bottom margin is left out (it clears the wordmark).
   `await window.HYPNOTIC.renderAt(t)` draws an exact frame. The poster is a
   5.6 s seamless loop of the samples at 1080 × 1080 rendered this way.
 
-## Rough Cut (`rough-cut`)
+## AI Video Edit Dashboard (`ai-video-edit-dashboard`)
 
 A storyboard for a video edit made with an AI agent, grown out of the board
 used to plan the keep-scrolling.com launch reel. The agent writes the cut as a
-Rough Cut file (JSON); the visitor opens it, adds the footage it names, plays
+AI Video Edit Dashboard file (JSON); the visitor opens it, adds the footage it names, plays
 it, changes it and leaves notes, then exports the file back (or copies the
 notes as Markdown). It previews the edit; it does not render it.
 
@@ -152,5 +152,5 @@ notes as Markdown). It previews the edit; it does not render it.
   reload the visitor adds the files again.
 - The sample is the launch reel's approved cut (v5). Its clips in `sample/`
   are low-resolution previews (432 px on the short side, under 5 MB together)
-  with pre-made filmstrips; `src/roughCut.test.js` checks they all ship.
+  with pre-made filmstrips; `src/aiVideoEditDashboard.test.js` checks they all ship.
   `?sample` opens the sample even when a project is saved.

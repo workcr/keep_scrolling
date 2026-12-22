@@ -1,4 +1,4 @@
-/* Rough Cut. Same type and line weights as the rest of the Playground. */
+/* AI Video Edit Dashboard. Same type and line weights as the rest of the Playground. */
 @font-face { font-family: Octagrid; src: url("../../assets/fonts/OctagridCR-Regular.woff") format("woff"); font-weight: 400; font-display: swap; }
 @font-face { font-family: Octagrid; src: url("../../assets/fonts/OctagridCR-Medium.woff") format("woff"); font-weight: 500; font-display: swap; }
 :root { --bg: #fff; --ink: #000; --mute: #6b6b6b; --line: #000; --rule: #d9d9d9; --soft: #f2f2f2; --acc: #ff3b1f; color-scheme: light; }

@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rough Cut — Playground</title>
-  <!-- Shown inside /playground/rough-cut; the page itself is not indexed. -->
+  <title>AI Video Edit Dashboard — Playground</title>
+  <!-- Shown inside /playground/ai-video-edit-dashboard; the page itself is not indexed. -->
   <meta name="robots" content="noindex">
-  <link rel="canonical" href="https://keep-scrolling.com/playground/rough-cut">
+  <link rel="canonical" href="https://keep-scrolling.com/playground/ai-video-edit-dashboard">
   <link rel="preload" href="../../assets/fonts/OctagridCR-Regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="app.css?v=20261222">
 </head>
 <body>
 <header class="top">
-  <p class="eyebrow">Rough Cut · a storyboard for editing video with an AI agent. <a href="#how">How it works</a></p>
+  <p class="eyebrow">AI Video Edit Dashboard · plan, review and annotate a video edit with an AI agent. <a href="#how">How it works</a></p>
   <div class="title-row">
     <input id="title" class="title" aria-label="Project title" spellcheck="false">
     <div class="tot" id="tot"></div>
@@ -75,7 +75,7 @@
 <section class="about" id="how">
   <h3>Working with an AI agent</h3>
   <ol>
-    <li>Ask the agent for a first cut as a Rough Cut file (JSON): it can follow the field guide inside any file this tool exports. Or start here, by adding footage and shots.</li>
+    <li>Ask the agent for a first cut as a AI Video Edit Dashboard file (JSON): it can follow the field guide inside any file this tool exports. Or start here, by adding footage and shots.</li>
     <li>Open the file, add the footage it names (matched by file name) and play the cut.</li>
     <li>Change shots, lengths, in-points, speed and framing, and write a note on anything you want done differently.</li>
     <li>Export for the agent and give it the file, or copy the notes into the chat. It makes the changes, renders, and sends back a new file to review.</li>
@@ -86,9 +86,9 @@
 <dialog id="opendlg">
   <form method="dialog">
     <h3>Open a project</h3>
-    <p class="small">Choose a Rough Cut file (.json) or paste its text.</p>
+    <p class="small">Choose a AI Video Edit Dashboard file (.json) or paste its text.</p>
     <p><button type="button" id="openfile">Choose file…</button><input type="file" id="jsonfile" accept=".json,application/json" hidden></p>
-    <textarea id="paste" rows="8" placeholder='{"tool": "Rough Cut", …}'></textarea>
+    <textarea id="paste" rows="8" placeholder='{"tool": "AI Video Edit Dashboard", …}'></textarea>
     <p class="warn" id="openerr"></p>
     <div class="bar"><button type="button" id="openpaste">Open pasted text</button><button value="cancel">Cancel</button></div>
   </form>

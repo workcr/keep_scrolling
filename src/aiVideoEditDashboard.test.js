@@ -1,15 +1,15 @@
-// Rough Cut (public/experiments/rough-cut) opens on a sample project whose
+// AI Video Edit Dashboard (public/experiments/ai-video-edit-dashboard) opens on a sample project whose
 // footage ships with the site: every clip it uses has to be there.
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const dir = path.resolve(__dirname, "../public/experiments/rough-cut");
+const dir = path.resolve(__dirname, "../public/experiments/ai-video-edit-dashboard");
 const project = JSON.parse(fs.readFileSync(path.join(dir, "sample/project.json"), "utf8"));
 
-describe("Rough Cut sample", () => {
-  it("is a Rough Cut project that adds up to its target", () => {
-    expect(project.tool).toBe("Rough Cut");
+describe("AI Video Edit Dashboard sample", () => {
+  it("is a AI Video Edit Dashboard project that adds up to its target", () => {
+    expect(project.tool).toBe("AI Video Edit Dashboard");
     expect(project.shots.length).toBeGreaterThan(0);
     const total = project.shots.reduce((sum, shot) => sum + shot.duration, 0);
     expect(total).toBeCloseTo(project.targetSeconds, 5);

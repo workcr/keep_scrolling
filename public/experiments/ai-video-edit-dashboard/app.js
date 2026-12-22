@@ -1,4 +1,4 @@
-/* Rough Cut — a storyboard for an edit you make with an AI agent.
+/* AI Video Edit Dashboard — a storyboard for an edit you make with an AI agent.
  *
  * The project is plain JSON (see FIELD_GUIDE): the agent writes a cut, the
  * visitor plays it, changes shots and framing, leaves notes, and exports the
@@ -7,7 +7,7 @@
  */
 (function () {
   'use strict';
-  const STORE = 'ks-rough-cut-v1';
+  const STORE = 'ks-ai-video-edit-dashboard-v1';
   const GAP = 12; // px between stacked panels, at the output size
   const FORMATS = [
     ['Portrait 4:5 — 1080 × 1350', 1080, 1350],
@@ -17,7 +17,7 @@
     ['Landscape 16:9 — 1920 × 1080', 1920, 1080],
   ];
   const FIELD_GUIDE = {
-    about: 'A Rough Cut project: a video edit as a list of shots, made to pass between a person and an AI agent. Open it at https://keep-scrolling.com/playground/rough-cut. Keep every field you do not change; add new clips to "clips" before using them in a shot.',
+    about: 'An AI Video Edit Dashboard project: a video edit as a list of shots, made to pass between a person and an AI agent. Open it at https://keep-scrolling.com/playground/ai-video-edit-dashboard. Keep every field you do not change; add new clips to "clips" before using them in a shot.',
     format: 'Output size in pixels.',
     targetSeconds: 'The length the cut should add up to.',
     clips: 'Footage by id. file: the file name the person adds (matched by name). width, height: the size of the source in pixels; every position below is in these pixels. duration: seconds (0 for images). image: true for a still image.',
@@ -39,12 +39,12 @@
 
   // ---------- project shape ----------
   function blank() {
-    return { tool: 'Rough Cut', version: 1, title: 'Untitled cut', format: { width: 1080, height: 1350 }, targetSeconds: 30, clips: {}, shots: [], notes: { cut: '', reference: '', wanted: '' } };
+    return { tool: 'AI Video Edit Dashboard', version: 1, title: 'Untitled cut', format: { width: 1080, height: 1350 }, targetSeconds: 30, clips: {}, shots: [], notes: { cut: '', reference: '', wanted: '' } };
   }
   function num(v, d) { const n = Number(v); return Number.isFinite(n) ? n : d; }
   // Accepts this tool's files, and the storyboard's older field names (ss, z, rot, kb, still, dur, cx/cy).
   function normalize(raw) {
-    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.shots)) throw new Error('This is not a Rough Cut file: it has no "shots" list.');
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.shots)) throw new Error('This is not a AI Video Edit Dashboard file: it has no "shots" list.');
     const p = blank();
     p.title = String(raw.title || p.title).slice(0, 200);
     const fw = num(raw.format?.width, 1080), fh = num(raw.format?.height, 1350);
@@ -95,7 +95,7 @@
     const shots = S.shots.map((s) => { const o = { id: s.id, start: r2(t), ...clone(s) }; t += s.duration; return o; });
     const clips = {};
     for (const [id, c] of Object.entries(S.clips)) { const { sample, ...rest } = c; clips[id] = sample ? c : rest; }
-    return { tool: 'Rough Cut', version: 1, title: S.title, format: S.format, targetSeconds: S.targetSeconds, totalSeconds: r2(total()), exportedAt: new Date().toISOString(), fieldGuide: FIELD_GUIDE, clips, shots, notes: S.notes };
+    return { tool: 'AI Video Edit Dashboard', version: 1, title: S.title, format: S.format, targetSeconds: S.targetSeconds, totalSeconds: r2(total()), exportedAt: new Date().toISOString(), fieldGuide: FIELD_GUIDE, clips, shots, notes: S.notes };
   }
 
   // ---------- geometry (output pixels) ----------
@@ -567,17 +567,17 @@
     const text = $('paste').value.trim();
     // Agents often wrap JSON in a code fence.
     const body = text.replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/, '');
-    try { load(JSON.parse(body), 'Opened the pasted project'); $('opendlg').close(); } catch (e) { $('openerr').textContent = `That is not a Rough Cut project: ${e.message}`; }
+    try { load(JSON.parse(body), 'Opened the pasted project'); $('opendlg').close(); } catch (e) { $('openerr').textContent = `That is not an AI Video Edit Dashboard project: ${e.message}`; }
   };
-  const slug = () => (S.title || 'rough-cut').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'rough-cut';
+  const slug = () => (S.title || 'ai-video-edit-dashboard').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'ai-video-edit-dashboard';
   $('export').onclick = () => {
     const blob = new Blob([JSON.stringify(exportable(), null, 2)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${slug()}.rough-cut.json`; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${slug()}.video-edit.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     setStatus(`Exported ${a.download}: give it to the agent`);
   };
   function brief() {
-    const lines = [`# ${S.title}`, '', `${W()} × ${H()} · ${total().toFixed(1)} s${S.targetSeconds ? ` of a ${S.targetSeconds} s target` : ''} · ${S.shots.length} shots. The exact settings are in the Rough Cut file (JSON).`, ''];
+    const lines = [`# ${S.title}`, '', `${W()} × ${H()} · ${total().toFixed(1)} s${S.targetSeconds ? ` of a ${S.targetSeconds} s target` : ''} · ${S.shots.length} shots. The exact settings are in the AI Video Edit Dashboard file (JSON).`, ''];
     const n = S.notes;
     if (n.cut) lines.push('## The whole cut', n.cut, '');
     if (n.reference) lines.push('## From the references', n.reference, '');
@@ -643,5 +643,5 @@
     } catch (e) { saved = null; }
   }
   if (!S) { S = blank(); ORIGINAL = clone(S); renderAll(); loadSample(); }
-  window.ROUGHCUT = { get project() { return S; }, exportable, brief, load };
+  window.VIDEO_EDIT_DASHBOARD = { get project() { return S; }, exportable, brief, load };
 })();

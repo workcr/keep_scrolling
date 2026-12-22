@@ -7,16 +7,16 @@
 // docs/PLAYGROUND.md) and add an entry here. The newest goes first.
 export const EXPERIMENTS = [
   {
-    slug: "rough-cut",
-    title: "Rough Cut",
+    slug: "ai-video-edit-dashboard",
+    title: "AI Video Edit Dashboard",
     year: "2026",
     summary: "A storyboard for editing video with an AI agent: play the cut, change it, leave notes.",
     description:
       "A storyboard for a video edit made with an AI agent. Open the cut the agent wrote, add the footage it names and play it; reorder shots, change their length, in-points, speed, rotation and framing, split the frame into stacked panels, and write a note on anything to change. Then export the file for the agent or copy the notes into the chat. It opens on the cut of the keep-scrolling.com launch reel.",
     tags: ["Video", "Editing", "AI agents"],
-    src: "experiments/rough-cut/index.html",
-    poster: "experiments/rough-cut/poster.webp",
-    shareImage: "experiments/rough-cut/poster.jpg",
+    src: "experiments/ai-video-edit-dashboard/index.html",
+    poster: "experiments/ai-video-edit-dashboard/poster.webp",
+    shareImage: "experiments/ai-video-edit-dashboard/poster.jpg",
     posterAlt: "A contact sheet of twelve numbered shots from the keep-scrolling.com launch reel, each with its length and start time: website screens, split screens, a rotated gallery, and a portrait under liquid glass"
   },
   {
