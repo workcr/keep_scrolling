@@ -7,6 +7,33 @@
 // docs/PLAYGROUND.md) and add an entry here. The newest goes first.
 export const EXPERIMENTS = [
   {
+    slug: "ai-video-edit-dashboard",
+    title: "AI Video Edit Dashboard",
+    year: "2026",
+    summary: "A storyboard for editing video with an AI agent: play the cut, change it, leave notes.",
+    description:
+      "A storyboard for a video edit made with an AI agent. Open the cut the agent wrote, add the footage it names and play it; reorder shots, change their length, in-points, speed, rotation and framing, split the frame into stacked panels, and write a note on anything to change. Then export the file for the agent or copy the notes into the chat. It opens on the cut of the keep-scrolling.com launch reel.",
+    tags: ["Video", "Editing", "AI agents"],
+    src: "experiments/ai-video-edit-dashboard/index.html",
+    poster: "experiments/ai-video-edit-dashboard/poster.webp",
+    shareImage: "experiments/ai-video-edit-dashboard/poster.jpg",
+    posterAlt: "A contact sheet of twelve numbered shots from the keep-scrolling.com launch reel, each with its length and start time: website screens, split screens, a rotated gallery, and a portrait under liquid glass"
+  },
+  {
+    slug: "hypnotic-scaling",
+    title: "Hypnotic Scaling",
+    year: "2026",
+    summary: "The home page animation with your own images and videos, exported as a video.",
+    description:
+      "The keep-scrolling.com home page animation as a tool: your images and videos grow from the centre of the frame one after another, each over the last. Set the speed, timing, easing and length, pick a format, a background colour, image or video, or a transparent background, add a soundtrack, then export an MP4, a WebM or PNG frames that keep the transparency, or a PNG.",
+    tags: ["Canvas", "Motion", "Video", "WebCodecs"],
+    src: "experiments/hypnotic-scaling/index.html",
+    poster: "experiments/hypnotic-scaling/poster.webp",
+    posterVideo: "experiments/hypnotic-scaling/poster.mp4",
+    shareImage: "experiments/hypnotic-scaling/poster.jpg",
+    posterAlt: "Work from the Playground growing from the centre of a white square, one card over the last: a black and white portrait under liquid glass in front of the words Affirmation, Detectably, Mysterious, Affiliations, Goldfishes"
+  },
+  {
     slug: "kinetic-type",
     // Old addresses that still lead here.
     previousSlugs: ["kinetic-list"],

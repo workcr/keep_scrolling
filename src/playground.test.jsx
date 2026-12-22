@@ -36,6 +36,18 @@ describe("playground registry", () => {
     }
   });
 
+  // style-src 'self' also blocks style="" attributes in markup, including markup
+  // a script writes with innerHTML; set styles through element.style instead.
+  it("writes no inline style attributes", () => {
+    for (const experiment of EXPERIMENTS) {
+      const dir = path.dirname(path.join(publicDir, experiment.src));
+      const files = fs.readdirSync(dir).filter((name) => /\.(html|js)$/.test(name));
+      for (const name of files) {
+        expect(fs.readFileSync(path.join(dir, name), "utf8"), `${experiment.slug}/${name}`).not.toMatch(/\sstyle=["'`$]/);
+      }
+    }
+  });
+
   it("ships light feed videos with their real sizes", () => {
     for (const experiment of EXPERIMENTS) {
       for (const video of experiment.feed || []) {
